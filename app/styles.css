@@ -387,6 +387,11 @@ body[data-view="welcome"] .top-actions, body[data-view="signin"] .top-actions { 
 .btn.disabled, .btn:disabled { opacity: .55; cursor: default; }
 .ticks-app { list-style: none; padding: 0; margin: 4px 4px 16px; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 .ticks-app li::before { content: '✓ '; color: var(--good); font-weight: 800; }
+.pro-hero { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 16px; margin: 8px 0 12px; }
+.pro-hero .ask { margin-top: 8px; }
+.pro-hero .ticks-app { color: var(--text); font-size: 15px; margin: 10px 0 16px; }
+.pro-tag { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .3px; background: #fff1d6; color: #9a5b00; padding: 4px 10px; border-radius: 999px; }
+.plans-or { font-size: 16px; margin: 18px 0 0; color: var(--muted); }
 
 /* Install */
 .install-banner { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; padding: 6px 6px 6px 14px; border-radius: var(--radius);

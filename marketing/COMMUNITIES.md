@@ -45,7 +45,7 @@ Join **5–10 groups to start**. Before joining, read **About → Rules**. Many 
 2. Find posts asking about **pricing, bidding, estimates, invoices, how much to charge, slow season, profit**.
 3. Reply helpfully to 3–5 of them (templates below, always personalize).
 4. Once or twice a week, where allowed: an **"I built this"** or **feedback** post (section 5).
-5. Write down anyone who's interested → offer them the founding-member deal (section 6).
+5. Write down anyone who's interested → set them up in person and ask for their feedback (section 6).
 
 ---
 
@@ -62,7 +62,7 @@ Easiest way I've found: price it from labor + paint, not a flat number.
 4) Labor hours × your hourly rate + paint + supplies (~10–15% of paint), then add your markup for overhead/profit.
 Ceilings, trim and doors as separate lines. Customers trust an itemized price a lot more than one number.
 ```
-If it fits: *"I got tired of doing this on paper so I built an app that does exactly this math and sends the itemized quote: getcoatwright.com (free trial). Happy to hear what you'd change."*
+If it fits: *"I got tired of doing this on paper so I built an app that does exactly this math and sends the itemized quote: getcoatwright.com (free for painters). Happy to hear what you'd change."*
 
 **"Price per square foot for interior?"**
 ```
@@ -96,13 +96,13 @@ Track three numbers per job: what you quoted, what you actually got paid, and yo
 Then your real hourly = (paid − costs) ÷ hours worked. A lot of painters find out their "$60/hr" is closer to $35 once
 they count prep, travel and touch-ups.
 ```
-If it fits: *"That's actually why I built Coatwright: it tracks payments and costs per job and shows your real profit and hourly rate. Free trial at getcoatwright.com."*
+If it fits: *"That's actually why I built Coatwright: it tracks payments and costs per job and shows your real profit and hourly rate. Free at getcoatwright.com."*
 
 **"What app/software do you use for estimates?"** (promotion is welcome here: still be honest)
 ```
 Full disclosure, I'm the founder of Coatwright, so I'm biased 🙂 It's made just for painters: you tap in the rooms
 (or exterior/cabinets/floors/commercial), it builds an itemized quote with your logo and rates, and tracks invoices
-and profit. 14-day free trial, no card: getcoatwright.com. Would love honest feedback if you try it.
+and profit. Free for painters, no card: getcoatwright.com. Would love honest feedback if you try it.
 ```
 
 ---
@@ -117,8 +117,7 @@ into pricing jobs and chasing invoices.
 You tap in the rooms (or exterior, cabinets, garage floors, commercial), it builds a clean itemized quote with your
 logo and your rates, then tracks invoices, payments and your real profit per job.
 
-I'm looking for painters to try it and tell me what's missing. 14-day free trial, no card. The first 100 subscribers
-get half price for as long as they stay subscribed. getcoatwright.com
+I'm looking for painters to try it and tell me what's missing. It's free for painters, no card. getcoatwright.com
 
 Mods, if this isn't allowed here please delete. Thanks!
 ```
@@ -138,9 +137,8 @@ the price, making it look professional, or following up? I'm building a tool for
 
 **DM / reply template:**
 ```
-Thanks! Here's the link: https://getcoatwright.com/ (14-day free trial, no card). If you try it, I'd love 5 minutes of
-honest feedback: what's confusing, what's missing. Founding members (first 100) get half price,
-$12/month instead of $24, for as long as they stay subscribed.
+Thanks! Here's the link: https://getcoatwright.com/ (free for painters, no card). If you try it, I'd love 5 minutes of
+honest feedback: what's confusing, what's missing. Bid commercial jobs from blueprints? Pro is 14 days free.
 ```
 
 Follow up once after 3–4 days if they signed up ("How did your first quote go?"). Don't chase more than once.
@@ -153,7 +151,7 @@ Follow up once after 3–4 days if they signed up ("How did your first quote go?
 
 - Groups joined / helpful comments posted
 - Profile visits and website clicks (Instagram/LinkedIn insights)
-- Sign-ups and founding members (the app's plans screen shows spots left)
+- Sign-ups, Pro trials and Pro subscribers (owner dashboard)
 - The most common question you see: tell Claude, it's a great idea for the next feature or video
 
 ## Checklist

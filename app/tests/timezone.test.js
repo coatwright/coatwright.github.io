@@ -64,13 +64,13 @@ for (const [y, m, d] of [[2026, 2, 1], [2026, 2, 25], [2026, 3, 1], [2026, 8, 20
   const start = new Date(y, m, d, 9, 30).getTime();
   for (let k = 0; k <= 13; k++) {
     const at = new Date(y, m, d + k, 18, 0).getTime();
-    eq('trial ' + y + '-' + (m + 1) + '-' + d + ' day ' + k, B.accessState({ trialStart: start }, at, cfg).daysLeft, Math.max(1, 14 - k));
+    eq('trial ' + y + '-' + (m + 1) + '-' + d + ' day ' + k, B.accessState({ proTrialStart: start }, at, cfg).daysLeft, Math.max(1, 14 - k));
   }
-  eq('trial ' + y + '-' + (m + 1) + '-' + d + ' last morning', B.accessState({ trialStart: start }, new Date(y, m, d + 14, 9, 0).getTime(), cfg).mode, 'trial');
-  eq('trial ' + y + '-' + (m + 1) + '-' + d + ' over', B.accessState({ trialStart: start }, new Date(y, m, d + 14, 10, 0).getTime(), cfg).mode, 'expired');
+  eq('trial ' + y + '-' + (m + 1) + '-' + d + ' last morning', B.accessState({ proTrialStart: start }, new Date(y, m, d + 14, 9, 0).getTime(), cfg).mode, 'trial');
+  eq('trial ' + y + '-' + (m + 1) + '-' + d + ' over', B.accessState({ proTrialStart: start }, new Date(y, m, d + 14, 10, 0).getTime(), cfg).mode, 'expired');
 }
 // Billing start date (local midnight) gives everyone a full trial
-const s2 = B.accessState({ trialStart: 1 }, new Date(2026, 11, 5, 12).getTime(), Object.assign({}, cfg, { startDate: '2026-12-01' }));
+const s2 = B.accessState({ proTrialStart: 1 }, new Date(2026, 11, 5, 12).getTime(), Object.assign({}, cfg, { startDate: '2026-12-01' }));
 eq('billing start date trial', [s2.mode, s2.daysLeft], ['trial', 10]);
 
 // 5. Exports use local calendar dates

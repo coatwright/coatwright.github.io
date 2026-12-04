@@ -276,3 +276,11 @@ details p { margin: 12px 0 0; color: var(--body); }
 .vid-x { border: 0; background: none; font-size: 20px; width: 40px; height: 40px; border-radius: 10px; cursor: pointer; }
 .vid-x:hover { background: #eef1f7; }
 .vid-inner video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #0d1326; }
+
+/* Pro price: CAD in Canada, USD elsewhere (index.html picks) */
+.cur-usd { display: none; }
+.pay-usd .cur-usd { display: inline; }
+.pay-usd .cur-cad { display: none; }
+.price .cur-cad, .price .cur-usd { font-size: inherit; color: inherit; font-weight: inherit; letter-spacing: inherit; }
+.ticks li.soon { color: var(--muted); }
+.ticks li.soon::before { content: '⏳'; background: none; font-size: 13px; }

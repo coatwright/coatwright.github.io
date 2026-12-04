@@ -103,8 +103,8 @@ Coatwright is the quoting and business app for painters.
 
 Price any interior, exterior, cabinet or garage-floor job in minutes, send a professional itemized quote with your logo, turn won jobs into invoices, and see what you really made this year: profit, real hourly rate, win rate and money owed.
 
-Try it free for 14 days, no credit card needed. Then $24/month or $199/year. Works on any phone.
-Start your free trial: https://getcoatwright.com/
+Free for painters, no credit card. Pro (commercial blueprint takeoff) is $59 CAD/month or $45 US, with 14 days free. Works on any phone.
+Get started free: https://getcoatwright.com/
    - Links: title "Try it free", URL https://getcoatwright.com/
    - Contact email: coatwrightapp@gmail.com
    - Publish.
@@ -149,7 +149,7 @@ PART B: my profile (Me → View profile)
 Founded Coatwright, a phone-first app that helps painting contractors price jobs in minutes and run their business.
 • Itemized quotes for interior, exterior, cabinets, floors and commercial work, sent to customers by email or text
 • Invoices, payment tracking, scheduling, customer list and real profit per job
-• Launched with a 14-day free trial and subscription plans; works worldwide in local currencies
+• Free for painters, with a paid Pro plan for commercial blueprint takeoff; works worldwide in local currencies
 • Led product, design and go-to-market; built the product with AI-assisted development
 getcoatwright.com
    Ask me whether to notify my network before saving.

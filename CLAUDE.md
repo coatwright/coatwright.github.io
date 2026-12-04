@@ -11,7 +11,10 @@ from `main` (anything merged into `main` goes live).
 - Payments (Stripe Managed Payments): `app/billing.js` holds the billing switch (`enabled`, `startDate`), Stripe Payment Links and the customer portal link;
   database in `supabase/billing.sql`, webhook in `supabase/functions/stripe-webhook/index.ts`; owner steps in `BILLING_SETUP.md`.
   Complimentary (free Pro) access by email: `supabase/comp.sql` (table `comp_access`, granted only from the SQL Editor).
-  When switching billing on, set `startDate` to that day so existing users get a full 14-day trial, and bump the cache name in `app/sw.js`.
+  **Plans (since 2026-12-04):** Coatwright is free for painters; only **Pro** (the blueprint takeoff, `#/takeoff/<id>` and "I have the drawings")
+  is paid. `accessState()` returns `pro` (can use the takeoff); `canCreate` is always true. The 14-day Pro trial starts only when the painter taps
+  "Start my free Pro trial" (`settings.proTrialStart`, synced); the demo plan stays free. Prices per currency in `BILLING.prices`
+  (CAD for Canadian painters, USD for everyone else) with one Payment Link per currency and plan in `BILLING.checkout`.
 - Cloud backup & sync: `app/config.js` `sync` switch, merge rules in `app/sync.js`, network calls in `app/account.js` (`user_data` table),
   database in `supabase/sync.sql`; owner steps in `CLOUD_BACKUP_SETUP.md`. Every job change must go through `saveJobs()` (it stamps `syncAt`),
   and deletions must call `forget(kind, id)` so they don't come back from another device.

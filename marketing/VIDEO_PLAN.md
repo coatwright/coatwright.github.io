@@ -170,7 +170,7 @@ Each script: **Hook** (first 2 sec, on screen + said) → **Body** → **CTA**. 
 **19. 3 numbers every painter should know**
 - Hook: "3 numbers every painter must know."
 - Body: Real hourly rate, win rate, average job. Show each in the app.
-- CTA: "14-day free trial. Link in bio."
+- CTA: "Free for painters. Link in bio."
 
 **20. Your estimates vs reality**
 - Hook: "My jobs took 12% longer than I quoted."

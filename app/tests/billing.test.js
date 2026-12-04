@@ -6,28 +6,38 @@ const B = require('../billing.js');
 const DAY = 864e5;
 const on = Object.assign({}, B.BILLING, { enabled: true, startDate: '', trialDays: 14, graceDays: 7 });
 
-test('billing switched off: everything works, no trial', () => {
-  const s = B.accessState({ trialStart: 0 }, Date.now(), Object.assign({}, on, { enabled: false }));
-  assert.deepStrictEqual(s, { mode: 'free', canCreate: true });
+test('billing switched off: everything works, Pro included', () => {
+  const s = B.accessState({}, Date.now(), Object.assign({}, on, { enabled: false }));
+  assert.deepStrictEqual(s, { mode: 'open', canCreate: true, pro: true });
 });
 
-test('trial counts down, then the app becomes view-only', () => {
+test('free plan: everyday quoting always works; Pro trial only starts when the painter asks', () => {
+  const s = B.accessState({ trialStart: Date.now() - 90 * DAY }, Date.now(), on);
+  assert.strictEqual(s.mode, 'free');
+  assert.strictEqual(s.canCreate, true, 'quotes, invoices and orders are free');
+  assert.strictEqual(s.pro, false);
+  assert.strictEqual(s.trialAvailable, true);
+});
+
+test('Pro trial counts down, then only the blueprint takeoff locks', () => {
   const start = new Date('2026-12-01T10:00:00').getTime();
-  const day3 = B.accessState({ trialStart: start }, start + 3 * DAY, on);
+  const day3 = B.accessState({ proTrialStart: start }, start + 3 * DAY, on);
   assert.strictEqual(day3.mode, 'trial');
   assert.strictEqual(day3.daysLeft, 11);
-  assert.strictEqual(day3.canCreate, true);
-  const last = B.accessState({ trialStart: start }, start + 14 * DAY - 1000, on);
+  assert.strictEqual(day3.pro, true);
+  const last = B.accessState({ proTrialStart: start }, start + 14 * DAY - 1000, on);
   assert.strictEqual(last.daysLeft, 1);
-  const over = B.accessState({ trialStart: start }, start + 14 * DAY + 1, on);
+  const over = B.accessState({ proTrialStart: start }, start + 14 * DAY + 1, on);
   assert.strictEqual(over.mode, 'expired');
-  assert.strictEqual(over.canCreate, false);
+  assert.strictEqual(over.pro, false);
+  assert.strictEqual(over.canCreate, true, 'the free plan keeps working');
+  assert.strictEqual(B.trialEnds({}, on), 0, 'not started');
 });
 
-test('early users get a full trial from the day billing starts', () => {
+test('a Pro trial never counts from before billing started', () => {
   const longAgo = new Date('2026-01-01T10:00:00').getTime();
   const cfg = Object.assign({}, on, { startDate: '2026-12-01' });
-  const s = B.accessState({ trialStart: longAgo }, new Date('2026-12-05T12:00:00').getTime(), cfg);
+  const s = B.accessState({ proTrialStart: longAgo }, new Date('2026-12-05T12:00:00').getTime(), cfg);
   assert.strictEqual(s.mode, 'trial');
   assert.strictEqual(s.daysLeft, 10);
 });
@@ -37,17 +47,21 @@ test('active subscription works, and must be re-checked online after the grace p
   const sub = { status: 'active', plan: 'annual', periodEnd: now + 200 * DAY, cancelAtEnd: false, founderNumber: null, checkedAt: now - 2 * DAY };
   const a = B.accessState({ trialStart: 0, sub }, now, on);
   assert.strictEqual(a.mode, 'active');
-  assert.strictEqual(a.canCreate, true);
+  assert.strictEqual(a.pro, true);
   assert.strictEqual(a.plan, 'annual');
   assert.strictEqual(a.renews, sub.periodEnd);
-  assert.strictEqual(B.accessState({ sub: Object.assign({}, sub, { checkedAt: now - 8 * DAY }) }, now, on).mode, 'recheck');
+  const re = B.accessState({ sub: Object.assign({}, sub, { checkedAt: now - 8 * DAY }) }, now, on);
+  assert.strictEqual(re.mode, 'recheck');
+  assert.strictEqual(re.pro, false);
+  assert.strictEqual(re.canCreate, true);
   const pastDue = B.accessState({ sub: Object.assign({}, sub, { status: 'past_due' }) }, now, on);
   assert.strictEqual(pastDue.mode, 'active', 'card problems: Stripe retries, keep working meanwhile');
   assert.strictEqual(pastDue.pastDue, true);
-  const canceled = B.accessState({ trialStart: now - 30 * DAY, sub: Object.assign({}, sub, { status: 'canceled' }) }, now, on);
+  const canceled = B.accessState({ proTrialStart: now - 30 * DAY, sub: Object.assign({}, sub, { status: 'canceled' }) }, now, on);
   assert.strictEqual(canceled.mode, 'expired');
+  assert.strictEqual(canceled.pro, false);
   assert.strictEqual(canceled.lapsed, true);
-  const longOver = B.accessState({ trialStart: now - 90 * DAY, sub: Object.assign({}, sub, { periodEnd: now - 30 * DAY, checkedAt: now - 30 * DAY }) }, now, on);
+  const longOver = B.accessState({ proTrialStart: now - 90 * DAY, sub: Object.assign({}, sub, { periodEnd: now - 30 * DAY, checkedAt: now - 30 * DAY }) }, now, on);
   assert.strictEqual(longOver.mode, 'expired', 'offline for weeks past the renewal date');
 });
 
@@ -66,22 +80,26 @@ test('reads the account subscription rows from the database', () => {
   assert.strictEqual(B.subFromRows([rows[0]], now).founderNumber, 7);
 });
 
-test('checkout links carry the account so the app unlocks by itself', () => {
-  const cfg = Object.assign({}, on, { checkout: { monthly: 'https://buy.stripe.com/m1', annual: 'https://buy.stripe.com/y1?locale=en' } });
+test('Pro checkout links: the painter currency, tied to their account', () => {
+  const cfg = Object.assign({}, on, { checkout: { CAD: { monthly: 'https://buy.stripe.com/cm', annual: 'https://buy.stripe.com/cy?locale=en' }, USD: { monthly: 'https://buy.stripe.com/um', annual: '' } } });
   const acct = { id: '11111111-1111-1111-1111-111111111111', email: 'ann+paint@x.com' };
-  assert.strictEqual(B.checkoutUrl(cfg, 'monthly', acct), 'https://buy.stripe.com/m1?client_reference_id=11111111-1111-1111-1111-111111111111&prefilled_email=ann%2Bpaint%40x.com');
-  assert.match(B.checkoutUrl(cfg, 'founder', acct), /^https:\/\/buy\.stripe\.com\/m1\?.*&prefilled_promo_code=FOUNDER$/);
-  assert.match(B.checkoutUrl(cfg, 'annual', acct), /\?locale=en&client_reference_id=/);
-  assert.strictEqual(B.checkoutUrl(cfg, 'monthly', null), '', 'must be signed in');
-  assert.strictEqual(B.checkoutUrl(Object.assign({}, on, { checkout: { monthly: '', annual: '' } }), 'monthly', acct), '', 'no link until Stripe is set up');
+  assert.strictEqual(B.checkoutUrl(cfg, 'monthly', acct, 'CAD'), 'https://buy.stripe.com/cm?client_reference_id=11111111-1111-1111-1111-111111111111&prefilled_email=ann%2Bpaint%40x.com');
+  assert.match(B.checkoutUrl(cfg, 'annual', acct, 'CAD'), /\/cy\?locale=en&client_reference_id=/);
+  assert.match(B.checkoutUrl(cfg, 'monthly', acct, 'GBP'), /^https:\/\/buy\.stripe\.com\/um\?/, 'other currencies pay in USD');
+  assert.strictEqual(B.checkoutUrl(cfg, 'annual', acct, 'USD'), '', 'no link until Stripe is set up');
+  assert.strictEqual(B.checkoutUrl(cfg, 'monthly', null, 'CAD'), '', 'must be signed in');
   assert.strictEqual(B.portalUrl(Object.assign({}, on, { portal: 'https://billing.stripe.com/p/login/abc' }), 'a@b.com'), 'https://billing.stripe.com/p/login/abc?prefilled_email=a%40b.com');
-  assert.deepStrictEqual(B.planPrice(on, 'founder'), { amount: 12, unit: '/mo' });
-  assert.deepStrictEqual(B.planPrice(on, 'annual'), { amount: 199, unit: '/yr' });
+  assert.strictEqual(B.planName('annual'), 'Pro yearly');
   assert.strictEqual(B.planName('founder'), 'Founding member');
 });
 
-test('annual plan math: $199/yr vs $24/mo', () => {
-  assert.deepStrictEqual(B.annualDeal(on), { perMonth: 16.58, savePct: 31 });
+test('Pro prices: CAD for Canadian painters, USD for everyone else', () => {
+  assert.deepStrictEqual(B.prices(on, 'CAD'), { currency: 'CAD', monthly: 59, annual: 590 });
+  assert.deepStrictEqual(B.prices(on, 'USD'), { currency: 'USD', monthly: 45, annual: 450 });
+  assert.strictEqual(B.prices(on, 'EUR').currency, 'USD');
+  assert.deepStrictEqual(B.planPrice(on, 'monthly', 'CAD'), { amount: 59, unit: '/mo', currency: 'CAD' });
+  assert.deepStrictEqual(B.planPrice(on, 'annual', 'USD'), { amount: 450, unit: '/yr', currency: 'USD' });
+  assert.deepStrictEqual(B.annualDeal(on, 'CAD'), { perMonth: 49.17, savePct: 17 });
 });
 
 test('trial reminders at 7, 3 and 1 days left, each shown once', () => {
@@ -96,6 +114,7 @@ test('trial reminders at 7, 3 and 1 days left, each shown once', () => {
   assert.strictEqual(B.trialReminder(t(2), 0), 3, 'opened the app late: shows the current one only');
   assert.strictEqual(B.trialReminder({ mode: 'active' }, 0), 0);
   assert.strictEqual(B.trialReminder({ mode: 'free', canCreate: true }, 0), 0);
+  assert.strictEqual(B.trialReminder({ mode: 'open', canCreate: true }, 0), 0);
 });
 
 test('complimentary access unlocks Pro without a subscription, re-checked online now and then', () => {
@@ -107,6 +126,6 @@ test('complimentary access unlocks Pro without a subscription, re-checked online
   assert.strictEqual(a.comp, 'Owner');
   assert.strictEqual(B.planName('comp'), 'Complimentary');
   const stale = B.accessState({ trialStart: now - 90 * DAY, comp: { note: 'Owner', checkedAt: now - 40 * DAY } }, now, on);
-  assert.strictEqual(stale.mode, 'expired', 'must reconnect within 28 days');
-  assert.strictEqual(B.accessState({ comp: { note: 'Owner', checkedAt: now } }, now, Object.assign({}, on, { enabled: false })).mode, 'free');
+  assert.strictEqual(stale.pro, false, 'must reconnect within 28 days');
+  assert.strictEqual(B.accessState({ comp: { note: 'Owner', checkedAt: now } }, now, Object.assign({}, on, { enabled: false })).mode, 'open');
 });

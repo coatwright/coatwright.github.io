@@ -182,8 +182,8 @@ Coatwright is the quoting and business app for painters.
 
 Price any interior, exterior, cabinet or garage-floor job in minutes, send a professional itemized quote with your logo, turn won jobs into invoices, and see what you really made this year: profit, real hourly rate, win rate and money owed.
 
-Try it free for 14 days, no credit card needed. Then $24/month or $199/year. Works on any phone.
-Start your free trial: https://getcoatwright.com/
+Free for painters, no credit card. Pro (commercial blueprint takeoff) is $59 CAD/month or $45 US, with 14 days free. Works on any phone.
+Get started free: https://getcoatwright.com/
 ```
 
 **First Short:** + → **Create a Short** / **Upload a video** → **Demo video 1** → title "I priced this whole house in under a minute #painter" → Upload.
@@ -283,7 +283,7 @@ Founder & CEO at Coatwright | Quoting and business software for painting contrac
 Founded Coatwright, a phone-first app that helps painting contractors price jobs in minutes and run their business.
 • Itemized quotes for interior, exterior, cabinets, floors and commercial work, sent to customers by email or text
 • Invoices, payment tracking, scheduling, customer list and real profit per job
-• Launched with a 14-day free trial and subscription plans; works worldwide in local currencies
+• Free for painters, with a paid Pro plan for commercial blueprint takeoff; works worldwide in local currencies
 • Led product, design and go-to-market; built the product with AI-assisted development
 getcoatwright.com
 ```
@@ -305,7 +305,7 @@ Today I'm launching Coatwright 🎨
 
 Painters lose hours (and money) pricing jobs by hand. Coatwright lets a painter walk a house, tap in the rooms and send the customer a clean, itemized quote in minutes. Then it tracks every job, invoice, payment and the real profit, all from their phone.
 
-The first 100 subscribers get half price as founding members, for as long as they stay subscribed.
+It's free for painters. Commercial painters can add Pro to bid straight from the blueprints.
 
 If you know a painter or contractor, I'd really appreciate a share or a tag. 🙏
 Try it free for 14 days: https://getcoatwright.com/

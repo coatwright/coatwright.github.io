@@ -10,6 +10,38 @@ Screens change from time to time; if something looks different, pick the closest
 
 ---
 
+## ⭐ New plan (December 2026): free for painters, Pro for commercial
+
+Coatwright is now **free for painters**. Only **Coatwright Pro** (the commercial blueprint takeoff) is paid, with a 14-day free trial
+that painters start in the app (no card, nothing in Stripe). Prices: **$59 CAD / month or $590 CAD / year** in Canada,
+**$45 USD / month or $450 USD / year** elsewhere. About 20 minutes:
+
+1. **Product catalog → Coatwright Pro → Edit**. Description:
+   `Commercial blueprint takeoff for painters: measure on PDF plans, get the bid and a proposal ready to send.` Save.
+2. On the same product, **+ Add another price** four times (all **Recurring**):
+   - **$59.00 CAD**, Monthly
+   - **$590.00 CAD**, Yearly
+   - **$45.00 USD**, Monthly
+   - **$450.00 USD**, Yearly
+3. Old prices: on the **$24.00 USD / month** and **$199.00 USD / year** prices, click **⋯ → Archive**.
+4. Old links: **Payment Links** → open each old link (the $24 and $199 ones) → **Deactivate**.
+5. Founder code: **Product catalog → Coupons → Founding member → FOUNDER** → **Deactivate** (there is no founding offer any more).
+6. **Four new Payment Links** (Payment Links → + New), one per new price. For each:
+   - "Allow promotion codes": **off**
+   - **After payment** tab: **Don't show confirmation page → Redirect customers to your website** →
+     `https://getcoatwright.com/app/#/upgrade/thanks`
+   - Create → **copy the link**
+7. **Send Claude the 4 links** (they're public, fine to paste), saying which is which (CAD monthly, CAD yearly, USD monthly, USD yearly).
+   Claude puts them in `app/billing.js`. Until then, the Pro trial works and the plan buttons say "Available soon".
+
+The customer portal link, webhook and emails stay as they are. If Stripe won't accept CAD prices, send Claude a screenshot.
+
+---
+
+## Original setup (November 2026, kept for reference)
+
+The sections below set up the first Stripe account, webhook and emails. The prices and founding offer in sections 2–4 are **replaced** by the new plan above.
+
 ## 1. Account ✅
 Done: Stripe account (Canada), **Managed Payments** ("Let us handle it"), payouts weekly, two-step authentication.
 
