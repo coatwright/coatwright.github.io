@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>New in the blueprint takeoff: plan search, finishes scan, voice</title>
+<style>
+ @page { size: Letter; margin: 0.4in 0.5in; }
+ body { font: 9.5pt/1.36 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #16203a; margin: 0; }
+ h1 { font-size: 18pt; margin: 0 0 2px; } .sub { color: #66708a; margin: 0 0 8px; }
+ .logo { float: right; font-weight: 800; color: #1f5eff; font-size: 13pt; }
+ h2 { font-size: 12pt; margin: 8px 0 4px; color: #1f5eff; }
+ p { margin: 0 0 4px; } ul, ol { margin: 2px 0 4px; padding-left: 17px; } li { margin: 1px 0; }
+ b.k { background: #eef1f7; padding: 0 5px; border-radius: 4px; font-weight: 600; white-space: nowrap; }
+ .grid { display: grid; grid-template-columns: 1fr 150px; gap: 14px; align-items: start; }
+ .shot { width: 100%; border: 1px solid #d5dae4; border-radius: 8px; display: block; }
+ .wide { width: 58%; margin: 2px auto 0; }
+ .cap { font-size: 8.5pt; color: #66708a; margin: 2px 0 6px; }
+ .cmds { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 14px; font-size: 9.5pt; margin: 2px 0 4px; }
+ .cmds div { padding: 2px 0; border-bottom: 1px solid #eef1f7; } .cmds b { color: #16203a; }
+ .tip { margin-top: 6px; padding: 7px 10px; border-radius: 8px; background: #f3f6ff; border: 1px solid #c9d6ff; font-size: 9.5pt; }
+ .muted { color: #66708a; }
+</style></head><body>
+<div class="logo">Coatwright Pro</div>
+<h1>New: read the drawings for you, and talk to the takeoff</h1>
+<p class="sub">Two additions to the blueprint takeoff, built from your feedback. Open any bid at <b>getcoatwright.com/app</b> → your takeoff.</p>
+
+<div class="grid"><div>
+<h2>1. Find finishes on the plans</h2>
+<p>Coatwright reads the words printed on your PDF drawings and pulls out what matters for paint:</p>
+<ul>
+ <li><b>Paint & accent colours</b>: PT-1, PT-2… with the colour and sheen from the legend (e.g. <i>SW 6258 Tricorn Black, accent wall</i>)</li>
+ <li><b>Wall coverings</b>: WC-1, vinyl, FRP, murals · <b>Wall types</b>: WT-1, GWB, CMU · <b>Ceiling types</b>: ACT-1, CLG-1, drywall, exposed structure, bulkheads · <b>Special coatings</b>: epoxy, dryfall, intumescent</li>
+ <li>It tells you which page has the <b>finish schedule / legend</b></li>
+</ul>
+<p><b>How:</b> click <b class="k">🔎 Finishes</b> (on a phone: <b class="k">🔎 Find</b>) → <b class="k">Scan this plan for finishes</b>.</p>
+<ol>
+ <li>Tap any item, like <b>PT-2</b>: every place it's tagged lights up <b style="background:#ffe066;padding:0 4px">yellow</b> on the sheets. Use <b class="k">Next ›</b> to jump from one to the next, across pages.</li>
+ <li>Tap <b class="k">＋ Add</b>: it becomes a paint system in your takeoff, named with its code and colour, ready to measure.</li>
+ <li>Or search anything in the box: <i>PT-2</i>, <i>vinyl</i>, <i>A-201</i>, <i>Tricorn Black</i>. It finds <i>PT2</i> and <i>PT - 2</i> too.</li>
+</ol>
+</div>
+<div><img class="shot" src="guide-img/plan-search-phone.png" alt="Finishes list on a phone"><div class="cap">The finishes list, with colours read from the legend.</div></div>
+</div>
+
+<img class="shot wide" src="guide-img/plan-search-desktop.png" alt="PT-2 highlighted on the plan">
+<div class="cap" style="text-align:center">“PT-2” highlighted on the floor plan. The bar at the bottom steps through all 5 places it appears.</div>
+
+<h2>2. Type or say what you want</h2>
+<p>Use the <b class="k">💬 command bar</b> at the top of the takeoff. Type and press <b class="k">Go</b>, or tap <b class="k">🎤</b> and speak. Tap <b class="k">?</b> for the list. On a computer, press <b class="k">/</b> to jump to it.</p>
+<div class="cmds">
+ <div><b>find PT-2</b> · <b>where is WC-1</b></div><div><b>scan finishes</b> · <b>find the ceiling types</b></div>
+ <div><b>go to sheet A-201</b> · <b>page 3</b> · <b>next</b></div><div><b>measure walls</b> · <b>count doors</b> · <b>ceilings</b></div>
+ <div><b>add wall covering</b> · <b>add epoxy floor</b></div><div><b>scale 1/8</b> · <b>scale 1:100</b></div>
+ <div><b>wall height 12</b> · <b>level 2</b> · <b>suite 200</b></div><div><b>zoom in</b> · <b>fit</b> · <b>undo</b> · <b>done</b> · <b>show bid</b></div>
+</div>
+
+<div class="tip"><b>Good to know</b>
+<ul>
+ <li>It reads the PDF's own text, so it works on the PDFs architects send. A <b>scanned</b> drawing (a photo of paper) has no text to read; ask for the original PDF.</li>
+ <li>Always check the finish schedule and specs too. The scan only finds what's written on the sheets.</li>
+ <li>Voice works in Chrome, Edge and Safari. The first time, allow the microphone. Your drawings stay on your device.</li>
+</ul>
+<span class="muted">Something it missed on your drawings? Send us the sheet and we'll teach it: hello@getcoatwright.com</span></div>
+</body></html>
