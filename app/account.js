@@ -139,7 +139,6 @@
     return call(cfg, '/rest/v1/rpc/owner_stats', { method: 'POST', token: session.accessToken, body: {} });
   }
 
-
   function signOut(cfg, session) {
     if (!session || !session.accessToken) return Promise.resolve();
     return call(cfg, '/auth/v1/logout', { method: 'POST', token: session.accessToken }).catch(function () {});
