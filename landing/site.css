@@ -232,12 +232,8 @@ details p { margin: 12px 0 0; color: var(--body); }
   .foot-cols > div { min-width: 130px; }
 }
 
-/* Founding card: terms + live counter */
+/* Small print under a plan card */
 .founder-terms { margin: 14px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
-.founder-count { margin-top: 12px; }
-.founder-count p { margin: 6px 0 0; font-size: 14px; }
-.fc-bar { height: 8px; border-radius: 99px; background: #e7ecf7; overflow: hidden; }
-.fc-bar span { display: block; height: 100%; width: 2%; border-radius: 99px; background: linear-gradient(90deg, #ff8a3d, #ffc94d); }
 
 /* Social proof: example quote + testimonials (data in landing/social-proof.js) */
 .proof-row { margin-bottom: 0; }
