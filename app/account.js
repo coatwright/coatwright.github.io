@@ -139,11 +139,6 @@
     return call(cfg, '/rest/v1/rpc/owner_stats', { method: 'POST', token: session.accessToken, body: {} });
   }
 
-  /** How many founding-member spots are left (public). */
-  function founderSpotsLeft(cfg) {
-    return call(cfg, '/rest/v1/rpc/founder_spots_left', { method: 'POST', body: {} }).then(function (n) { return Number(n); });
-  }
-
   function signOut(cfg, session) {
     if (!session || !session.accessToken) return Promise.resolve();
     return call(cfg, '/auth/v1/logout', { method: 'POST', token: session.accessToken }).catch(function () {});
@@ -156,7 +151,7 @@
   var api = {
     normalizeEmail: normalizeEmail, validEmail: validEmail, parseAuthFragment: parseAuthFragment, sessionFrom: sessionFrom,
     needsRefresh: needsRefresh, sendCode: sendCode, verifyCode: verifyCode, refresh: refresh, getUser: getUser,
-    getProfile: getProfile, getSubscriptions: getSubscriptions, getComp: getComp, getUserData: getUserData, insertUserData: insertUserData, updateUserData: updateUserData, sendEvents: sendEvents, ownerStats: ownerStats, founderSpotsLeft: founderSpotsLeft, signOut: signOut, googleUrl: googleUrl
+    getProfile: getProfile, getSubscriptions: getSubscriptions, getComp: getComp, getUserData: getUserData, insertUserData: insertUserData, updateUserData: updateUserData, sendEvents: sendEvents, ownerStats: ownerStats, signOut: signOut, googleUrl: googleUrl
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Account = api;

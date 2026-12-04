@@ -22,8 +22,8 @@
     // Stripe Payment Links for Pro, one per currency (BILLING_SETUP.md). Empty = "Available soon" in the app.
     // If one link already offers both currencies, put the same link in both places.
     checkout: {
-      CAD: { monthly: '', annual: '' },
-      USD: { monthly: '', annual: '' }
+      CAD: { monthly: 'https://buy.stripe.com/bJe28s5Gf3tmbtPfTl63K02', annual: 'https://buy.stripe.com/cNi5kE3y77JCeG17mP63K03' },
+      USD: { monthly: 'https://buy.stripe.com/cNi14ogkTd3W55rgXp63K04', annual: 'https://buy.stripe.com/aFacN64CbbZSdBX9uX63K05' }
     },
     // Stripe customer portal login link (Settings → Billing → Customer portal), where people manage or cancel.
     portal: 'https://billing.stripe.com/p/login/5kQfZic4D4xqapLfTl63K00'
