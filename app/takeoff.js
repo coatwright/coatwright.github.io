@@ -57,8 +57,39 @@
     ['1/16" = 1\'-0"', 16 / 72], ['3/32" = 1\'-0"', 32 / 3 / 72], ['1/8" = 1\'-0"', 8 / 72], ['3/16" = 1\'-0"', 16 / 3 / 72],
     ['1/4" = 1\'-0"', 4 / 72], ['3/8" = 1\'-0"', 8 / 3 / 72], ['1/2" = 1\'-0"', 2 / 72], ['3/4" = 1\'-0"', 4 / 3 / 72], ['1" = 1\'-0"', 1 / 72],
     ['1" = 10\'', 10 / 72], ['1" = 20\'', 20 / 72], ['1" = 30\'', 30 / 72], ['1" = 40\'', 40 / 72], ['1" = 50\'', 50 / 72],
-    ['1:50', 50 / 864], ['1:75', 75 / 864], ['1:100', 100 / 864], ['1:200', 200 / 864]
+    ['1:20', 20 / 864], ['1:25', 25 / 864], ['1:50', 50 / 864], ['1:75', 75 / 864], ['1:100', 100 / 864], ['1:200', 200 / 864],
+    ['1:250', 250 / 864], ['1:500', 500 / 864]
   ].map(function (s) { return { label: s[0], ftPerPt: s[1] }; });
+
+  /** "1/8", "1-1/2", "1 1/2", "0.25", "3" → number (0 if not a number) */
+  function fracNum(str) {
+    var t = String(str || '').trim(), m;
+    if ((m = t.match(/^(\d+)(?:\s+|\s*-\s*)(\d+)\s*\/\s*(\d+)$/))) return +m[1] + (+m[3] ? m[2] / m[3] : 0);
+    if ((m = t.match(/^(\d+)\s*\/\s*(\d+)$/))) return +m[2] ? m[1] / m[2] : 0;
+    if ((m = t.match(/^\d+(?:\.\d+)?$|^\.\d+$/))) return parseFloat(t);
+    return 0;
+  }
+  /**
+   * A scale typed by the painter, as written on the drawing → { label, ftPerPt } or null.
+   * "1:25", "1 : 25", "25" (= 1:25), "1/8\" = 1'-0\"", "3/16 in = 1 ft", "1\" = 30'", "1-1/2\" = 1'-0\"".
+   * PDF units: 1 pt = 1/72 inch on paper.
+   */
+  function parseScale(input) {
+    var s = String(input || '').trim().replace(/[\u201c\u201d\u2033]/g, '"').replace(/[\u2018\u2019\u2032]/g, "'").replace(/\s+/g, ' '), m;
+    if ((m = s.match(/^(?:1 ?: ?)?(\d+(?:\.\d+)?)$/))) {
+      var n = parseFloat(m[1]);
+      return n >= 1 && n <= 100000 ? { label: '1:' + (+n.toFixed(2)), ftPerPt: n / 864 } : null;
+    }
+    var sides = s.split('=');
+    if (sides.length !== 2) return null;
+    var paper = fracNum(sides[0].replace(/(inch(es)?|in\b|")\s*$/i, ''));
+    var r = sides[1].trim().replace(/\s*(feet|foot|ft)\b\.?/gi, "'").replace(/\s*(inch(es)?|in\b)\.?/gi, '"');
+    var rm = r.match(/^(?:([\d.\/ -]*\d)\s*')?\s*-?\s*(?:([\d.\/ -]*\d)\s*")?$/);
+    if (!rm || (!rm[1] && !rm[2])) return null;
+    var real = (rm[1] ? fracNum(rm[1]) : 0) + (rm[2] ? fracNum(rm[2]) / 12 : 0);
+    if (!(paper > 0) || !(real > 0)) return null;
+    return { label: s, ftPerPt: real / (paper * 72) };
+  }
 
   var DEFAULT_TEXT = {
     inclusions: 'All labour, paint and materials for the scope above\nSurface preparation: fill nail holes, caulk, spot-sand\n' +
@@ -305,7 +336,7 @@
     };
   }
 
-  var api = { MEASURES: MEASURES, COLORS: COLORS, SYSTEM_PRESETS: SYSTEM_PRESETS, ADD_PRESETS: ADD_PRESETS, SCALES: SCALES, DEFAULT_TEXT: DEFAULT_TEXT,
+  var api = { MEASURES: MEASURES, COLORS: COLORS, SYSTEM_PRESETS: SYSTEM_PRESETS, ADD_PRESETS: ADD_PRESETS, SCALES: SCALES, parseScale: parseScale, DEFAULT_TEXT: DEFAULT_TEXT,
     newSystem: newSystem, newTakeoff: newTakeoff, commercialDefaults: commercialDefaults, defaultLibrary: defaultLibrary, saveToLibrary: saveToLibrary, pickSystem: pickSystem, uid: uid, dist: dist, pathLength: pathLength, polygonArea: polygonArea,
     scaleOf: scaleOf, markQty: markQty, markupFactor: markupFactor, calc: calc, toQuote: toQuote, qtyText: qtyText, specText: specText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

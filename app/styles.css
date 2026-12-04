@@ -514,6 +514,10 @@ body[data-view="takeoff"] main { max-width: none; padding: 0; }
 .pv-marks { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .pv-hud { position: absolute; left: 0; top: 0; z-index: 3; padding: 4px 8px; border-radius: 8px; background: rgba(22, 32, 58, .92); color: #fff;
   font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.pv-pulse { animation: pvPulse 1.2s ease-in-out infinite; }
+@keyframes pvPulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .pv-pulse { animation: none; } }
+.to-hint-row b.go { color: var(--good); }
 .to-empty, .to-loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 6px; }
 .to-empty h2 { margin: 4px 0; }
 .to-empty p { max-width: 420px; margin: 4px 0 10px; }
