@@ -132,3 +132,19 @@ test('"Save as my default" adds or replaces a system by name', () => {
   assert.strictEqual(c2.systems.length, 5, 'new name is added');
   assert.strictEqual(c2.systems.find(x => x.name === 'Steel stairs').id, undefined, 'no job ids stored in defaults');
 });
+
+test('custom scale typed by the painter', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + ' vs ' + b);
+  near(T.parseScale('1:25').ftPerPt, 25 / 864);
+  near(T.parseScale(' 1 : 25 ').ftPerPt, 25 / 864);
+  near(T.parseScale('25').ftPerPt, 25 / 864);
+  assert.equal(T.parseScale('1:25').label, '1:25');
+  const eighth = T.SCALES.find(s => s.label === '1/8" = 1\'-0"').ftPerPt;
+  near(T.parseScale('1/8" = 1\'-0"').ftPerPt, eighth);
+  near(T.parseScale('1/8 in = 1 ft').ftPerPt, eighth);
+  near(T.parseScale('1” = 30’').ftPerPt, 30 / 72);
+  near(T.parseScale('1-1/2" = 1\'-0"').ftPerPt, 1 / 108);
+  near(T.parseScale('3/32" = 1\'').ftPerPt, T.SCALES.find(s => s.label === '3/32" = 1\'-0"').ftPerPt);
+  for (const bad of ['', 'abc', '0', '1:0', '1/8" =', '= 1\'']) assert.equal(T.parseScale(bad), null, bad);
+  for (const m of ['1:20', '1:25', '1:250', '1:500']) assert.ok(T.SCALES.some(s => s.label === m), m);
+});

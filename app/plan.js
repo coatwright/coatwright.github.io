@@ -90,6 +90,7 @@
     this.c = container; this.o = opts || {};
     this.z = 1; this.tx = 0; this.ty = 0; this.W = 0; this.H = 0;
     this.tool = 'pan'; this.draft = []; this.hover = null; this.ortho = false; this.shift = false;
+    this.wheelMode = 'scroll'; // 'scroll': wheel moves the plan, Ctrl/pinch zooms · 'zoom': wheel zooms
     this.pointers = {}; this.gesture = null;
     this.page = null; this.pdf = null; this.renderTask = null; this.sharpTask = null; this.sharpTimer = null;
     container.classList.add('pv');
@@ -207,6 +208,16 @@
     this.draw(); this._draftChanged();
   };
 
+  /** Enough points to close the shape by clicking the start point? */
+  PlanViewer.prototype.canClose = function () {
+    return (this.tool === 'area' && this.draft.length >= 3) || (this.tool === 'line' && this.draft.length >= 2);
+  };
+  /** Is the mouse over the start point (so a click closes the shape)? */
+  PlanViewer.prototype.nearStart = function () {
+    if (!this.hover || !this.canClose()) return false;
+    var f = this.toScreen(this.draft[0]), h = this.toScreen(this.hover);
+    return Math.abs(f[0] - h[0]) < 14 && Math.abs(f[1] - h[1]) < 14;
+  };
   PlanViewer.prototype._snap = function (p) {
     var last = this.draft[this.draft.length - 1];
     if (!last || !(this.ortho || this.shift)) return p;
@@ -253,8 +264,10 @@
 
   PlanViewer.prototype._label = function () {
     if (!this.draft.length || !this.o.liveLabel) { this.hud.hidden = true; return; }
-    var pts = this.draft.concat(this.hover ? [this._snap(this.hover)] : []);
+    var near = this.nearStart();
+    var pts = this.draft.concat(near ? [this.draft[0]] : this.hover ? [this._snap(this.hover)] : []);
     var txt = this.o.liveLabel(this.tool === 'area' ? 'area' : this.tool === 'calibrate' ? 'calibrate' : 'line', pts);
+    if (near) txt = '✓ Click to close' + (txt ? ' · ' + txt : '');
     if (!txt) { this.hud.hidden = true; return; }
     var s = this.toScreen(pts[pts.length - 1]);
     this.hud.textContent = txt; this.hud.hidden = false;
@@ -286,10 +299,16 @@
     });
     if (this.draft.length) {
       var col = this.tool === 'calibrate' ? '#e8590c' : (this.o.draftColor && this.o.draftColor()) || '#1f5eff';
-      var pts = this.draft.concat(this.hover ? [this._snap(this.hover)] : []);
-      if (this.tool === 'area' && pts.length > 2) el('polygon', { points: pstr(pts), fill: col, 'fill-opacity': 0.12, stroke: 'none' }, svg);
+      var near = this.nearStart(), canClose = this.canClose(), GO = '#128a4a';
+      var pts = this.draft.concat(near ? [this.draft[0]] : this.hover ? [this._snap(this.hover)] : []);
+      if (this.tool === 'area' && pts.length > 2) el('polygon', { points: pstr(pts), fill: col, 'fill-opacity': near ? 0.24 : 0.12, stroke: 'none' }, svg);
       el('polyline', Object.assign({ points: pstr(pts), fill: 'none', stroke: col, 'stroke-dasharray': '6 4', 'stroke-linejoin': 'round' }, sw(3)), svg);
       this.draft.forEach(function (p, i) {
+        if (i === 0 && canClose) { // the start point turns green: click it to close the shape
+          el('circle', Object.assign({ cx: p[0], cy: p[1], r: (near ? 18 : 14) / z, fill: GO, 'fill-opacity': near ? 0.25 : 0.12, stroke: GO, class: near ? '' : 'pv-pulse' }, sw(2)), svg);
+          el('circle', Object.assign({ cx: p[0], cy: p[1], r: 8 / z, fill: GO, stroke: '#fff' }, sw(2.5)), svg);
+          return;
+        }
         el('circle', Object.assign({ cx: p[0], cy: p[1], r: (i === 0 ? 7 : 4.5) / z, fill: i === 0 ? '#fff' : col, stroke: col }, sw(2)), svg);
       });
     }
@@ -302,6 +321,7 @@
       if (e.button === 2) return;
       c.setPointerCapture && c.setPointerCapture(e.pointerId);
       self.pointers[e.pointerId] = pos(e);
+      if (e.button === 1) { e.preventDefault(); self.gesture = { type: 'pan', last: pos(e) }; return; } // wheel pressed: drag the plan
       var ids = Object.keys(self.pointers);
       if (ids.length === 1) self.gesture = { type: 'maybe', start: pos(e), last: pos(e), button: e.button };
       else if (ids.length === 2) {
@@ -348,11 +368,17 @@
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
     c.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && !self.pointers[e.pointerId]) { self.hover = null; self.draw(); } });
+    c.addEventListener('mousedown', function (e) { if (e.button === 1) e.preventDefault(); }); // no browser auto-scroll
     c.addEventListener('wheel', function (e) {
       e.preventDefault();
-      var p = pos(e), dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(dy) * 1.5) { self.tx -= e.deltaX; self._apply(); return; } // sideways trackpad scroll pans
-      self.zoomAt(Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0018)), p[0], p[1]);
+      var p = pos(e), k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? (c.clientHeight || 600) : 1, dx = e.deltaX * k, dy = e.deltaY * k;
+      var zoom = e.ctrlKey || e.metaKey || (self.wheelMode === 'zoom' && !e.shiftKey);
+      if (!zoom) { // scroll: up/down (Shift: left/right), like a PDF reader
+        if (e.shiftKey && !dx) { dx = dy; dy = 0; }
+        self.autoFit = false; self.tx -= dx; self.ty -= dy; self._apply(); return;
+      }
+      if (!e.ctrlKey && !e.metaKey && Math.abs(dx) > Math.abs(dy) * 1.5) { self.autoFit = false; self.tx -= dx; self._apply(); return; } // sideways trackpad scroll pans
+      self.zoomAt(Math.exp(-dy * (e.ctrlKey || e.metaKey ? 0.01 : 0.0018)), p[0], p[1]);
     }, { passive: false });
     c.addEventListener('dblclick', function (e) { e.preventDefault(); if (self.tool === 'line' || self.tool === 'area') self.finish(); });
     c.addEventListener('contextmenu', function (e) { if (self.draft.length) { e.preventDefault(); self.finish(); } });

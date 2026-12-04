@@ -2012,7 +2012,7 @@
       var found = null;
       T.SCALES.forEach(function (s) {
         var esc2 = s.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*').replace(/-/g, '\\s*-?\\s*').replace(/=/g, '\\s*=\\s*');
-        if (!found && new RegExp('(^|[^\\d/])' + esc2).test(text)) found = s;
+        if (!found && new RegExp('(^|[^\\d/])' + esc2 + '(?![\\d/])').test(text)) found = s;
       });
       to.foundScale = found;
       toRefresh();
@@ -2145,6 +2145,7 @@
     plan.scales[to.page] = sc;
     to.foundScale = null;
     touch(job);
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // so the toolbar shows the new scale
     to.tool = 'measure'; applyTool(); toRefresh(true);
     toast('📐 Scale set: ' + sc.label);
   }
@@ -2153,6 +2154,7 @@
     var s = toSys(toJob().takeoff, to.systemId);
     var vt = to.tool === 'measure' ? (s ? T.MEASURES[s.measure].tool : 'pan') : to.tool === 'scale' ? 'calibrate' : to.tool;
     to.viewer.ortho = to.ortho;
+    to.viewer.wheelMode = settings.planWheel === 'zoom' ? 'zoom' : 'scroll';
     if (to.viewer.tool !== vt) to.viewer.setTool(vt);
     to.countMark = null;
   }
@@ -2191,15 +2193,16 @@
         (to.foundScale ? '<button type="button" class="btn btn-primary sm" data-action="to-scale-found">Use ' + esc(to.foundScale.label) + ' (found on sheet)</button>' : '') +
         '<select data-to="scale" aria-label="Drawing scale"><option value="">Pick the scale…</option>' + T.SCALES.map(function (x, i) {
           return '<option value="' + i + '"' + (sc && sc.label === x.label ? ' selected' : '') + '>' + esc(x.label) + '</option>';
-        }).join('') + '</select>' +
+        }).join('') + (sc && !T.SCALES.some(function (x) { return x.label === sc.label; }) ? '<option value="" selected>' + esc(sc.label) + '</option>' : '') +
+        '<option value="custom">✏️ Type a custom scale…</option></select>' +
         '<span class="muted small">or tap both ends of a known dimension on the plan.' + (sc ? '' : ' Plans printed smaller than full size: use a known dimension.') + '</span>' +
         (sc && to.tool === 'scale' ? '<button type="button" class="link" data-action="to-tool" data-v="measure">Done</button>' : '') + '</div>';
     }
     var drawing = v.drawing();
-    var how = !s ? 'Add a paint system to start measuring.' : to.tool === 'select' ? 'Tap a measurement on the plan to select it.' : to.tool === 'pan' ? 'Drag to move. Pinch or scroll to zoom.'
+    var how = !s ? 'Add a paint system to start measuring.' : to.tool === 'select' ? 'Tap a measurement on the plan to select it.' : to.tool === 'pan' ? (settings.planWheel === 'zoom' ? 'Drag to move. Scroll or pinch to zoom.' : 'Scroll or drag to move. Ctrl + scroll (or pinch) to zoom.')
       : s.measure === 'count' ? 'Tap each one on the plan to count it. (' + esc(s.name) + ')'
-        : s.measure === 'area' ? 'Tap the corners of the area. Tap the first point (or double-click) to finish.'
-          : 'Tap along the walls. Tap the first point to close a room, or double-click / Finish to end a run.';
+        : s.measure === 'area' ? (drawing ? 'Click the next corner. To finish, click the <b class="go">green start point</b> (or double-click / Enter).' : 'Click each corner of the area, one click at a time. Click the green start point to finish.')
+          : (drawing ? 'Click the next corner. Click the <b class="go">green start point</b> to close a room, or double-click / Enter to end a run.' : 'Click along the walls, one click per corner. Click the green start point to close a room.');
     return '<div class="to-hint-row">' + (s && to.tool === 'measure' ? '<span class="dot" style="background:' + esc(s.color) + '"></span>' : '') +
       '<span>' + how + '</span>' +
       (drawing ? '<button type="button" class="btn btn-primary sm" data-action="to-finish">✓ Finish</button><button type="button" class="btn sm" data-action="to-backpt">⌫ Point</button>' +
@@ -2376,7 +2379,17 @@
     var parts = key.split('.');
     if (key === 'zone') { to.zoneId = v; to.countMark = null; toRefresh(true); return; }
     if (key === 'plan') { to.planId = v; to.page = 1; to.selected = null; openCurrentPlan(); toRefresh(true); return; }
-    if (key === 'scale') { if (v !== '') setScale(job, toPlan(t), T.SCALES[+v]); return; }
+    if (key === 'scale') {
+      if (v === 'custom') {
+        var ans = prompt('Type the scale as it\'s written on the drawing.\nFor example: 1:25   1:100   1/8" = 1\'-0"   1" = 30\'', '');
+        var cs = ans && T.parseScale(ans);
+        if (cs) setScale(job, toPlan(t), cs);
+        else { if (ans) toast('Couldn\'t read that scale. Try 1:25 or 1/8" = 1\'-0"'); toRefresh(true); }
+        return;
+      }
+      if (v !== '') setScale(job, toPlan(t), T.SCALES[+v]);
+      return;
+    }
     if (key === 'add-system') {
       if (!v) return;
       var s = T.newSystem(v, settings, t.systems.length);
@@ -2756,6 +2769,10 @@
       '<div class="field"><span class="field-label">I price by</span><div class="segmented">' +
       '<button type="button" class="' + (unit ? '' : 'on') + '" data-action="com-method" data-v="hours">Labour hours</button>' +
       '<button type="button" class="' + (unit ? 'on' : '') + '" data-action="com-method" data-v="unit">Unit prices</button></div></div></div>' +
+      '<div class="field"><span class="field-label">Mouse wheel on blueprints</span><div class="segmented">' +
+      '<button type="button" class="' + (settings.planWheel === 'zoom' ? '' : 'on') + '" data-action="plan-wheel" data-v="scroll">Scrolls the plan</button>' +
+      '<button type="button" class="' + (settings.planWheel === 'zoom' ? 'on' : '') + '" data-action="plan-wheel" data-v="zoom">Zooms</button></div>' +
+      '<span class="muted small">' + (settings.planWheel === 'zoom' ? 'Like Bluebeam. Drag (or press the wheel and drag) to move.' : 'Like a PDF reader. Shift + wheel moves sideways, Ctrl + wheel zooms.') + '</span></div>' +
       (wi !== -1 || ci !== -1 ? '<div class="label">If you know them <span class="muted small" style="text-transform:none;letter-spacing:0">(optional)</span></div><div class="row3">' +
         (wi !== -1 ? comNum('sys.' + wi + '.rate', list[wi].rate, 'Walls: how fast', { kind: 'rateArea', unit: ul('rateArea', 'sq ft/hr'), hint: 'per coat' }) +
           comNum('sys.' + wi + '.price', list[wi].price, 'Wall paint', { kind: 'perVol', pre: sym(), unit: ul('perVol', '/gal') }) : '') +
@@ -2923,6 +2940,7 @@
     if (action === 'to-demo') { startDemo(); return; }
     if (action === 'owner-refresh') { renderOwner(); return; }
     if (action === 'setup-video') { showVideo('../marketing/videos/coatwright-commercial-setup.mp4', 'How to set up Coatwright for commercial bids'); track('setup_video_opened', null, true); return; }
+    if (action === 'plan-wheel') { settings.planWheel = el.dataset.v === 'zoom' ? 'zoom' : 'scroll'; saveSettings(); renderSettingsKeep(); return; }
     if (action === 'com-method') { comEnsure().method = el.dataset.v === 'unit' ? 'unit' : 'hours'; saveSettings(); renderSettingsKeep(); return; }
     if (action === 'com-sys-del') {
       var cc = comEnsure(), ci = +el.dataset.i;
