@@ -436,7 +436,7 @@
         : isIOS() ? '<p class="wz-tip">📲 <b>Tip:</b> tap the Share button, then <b>Add to Home Screen</b>, to open Coatwright like an app.</p>'
           : '<p class="wz-tip">📲 <b>Tip:</b> use your browser menu → <b>Install app</b> or <b>Add to Home screen</b> to open Coatwright like an app.</p>';
       body = welcomeSteps(3) + '<div class="wz-hero"><div class="wz-check">✓</div><h1>You\'re all set' + (settings.ownerName ? ', ' + esc(settings.ownerName.split(' ')[0]) : '') + '!</h1>' +
-        '<p class="muted">Your business details and prices are saved' + (syncOn() ? ' to your account.' : ' on this phone.') + ' Coatwright is <b>free</b>: quotes, invoices, customers and paint orders.</p></div>' +
+        '<p class="muted">Your business details and prices are saved' + (syncOn() ? ' to your account.' : ' on this phone.') + ' Coatwright is <b>free</b>: quotes, invoices, customers and paint lists.</p></div>' +
         '<button class="btn btn-primary btn-xl" data-action="wz-finish" data-v="quote">＋ Create my first quote</button>' +
         '<button class="btn full" data-action="wz-finish" data-v="sample">👀 Explore with a sample quote</button>' + install +
         '<p class="center-text muted small">' + dataPromise() + ' <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></p>';
@@ -584,7 +584,7 @@
     if (!stage) return '';
     var d = a.daysLeft, when = d === 1 ? 'Your Pro trial ends tomorrow' : d + ' days left in your Pro trial';
     return '<div class="trial-remind"><button class="icon-btn sm" data-action="trial-remind-dismiss" data-v="' + stage + '" aria-label="Dismiss">✕</button>' +
-      '<strong>⏳ ' + when + '</strong><p class="small">It ends on <b>' + esc(fmtDate(a.ends)) + '</b>. After that, quotes, invoices and paint orders stay free; ' +
+      '<strong>⏳ ' + when + '</strong><p class="small">It ends on <b>' + esc(fmtDate(a.ends)) + '</b>. After that, quotes, invoices and paint lists stay free; ' +
       'pick a Pro plan to keep the blueprint takeoff.</p>' +
       '<a class="btn btn-primary full" href="#/upgrade" data-action="trial-remind-dismiss" data-v="' + stage + '">See Pro</a></div>';
   }
@@ -620,7 +620,7 @@
       waitForSubscription(0);
       return;
     }
-    var stillFree = '<p class="muted small">Quotes, invoices, customers, schedule and paint orders are <b>free</b>, with or without Pro.</p>';
+    var stillFree = '<p class="muted small">Quotes, invoices, customers, schedule and paint lists are <b>free</b>, with or without Pro.</p>';
     var head = a.mode === 'active' ? '<h1 class="ask">' + (thanks ? '🎉 Welcome to Coatwright Pro!' : 'You\'re on Coatwright Pro ✓') + '</h1>' +
         (a.founderNumber ? '<p class="founder-badge">🔥 Founding Member #' + a.founderNumber + '</p>' : '') +
         '<p class="muted">Plan: <b>' + esc(BL.planName(a.plan)) + '</b>. ' + renewLine(a) + '</p>' +
@@ -1836,7 +1836,7 @@
         return '<p class="small" style="margin-top:0">' + (a.mode === 'active' ? 'Coatwright Pro · ' + esc(BL.planName(a.plan)) + ' ✓<br>' + renewLine(a)
           : a.mode === 'trial' ? 'Free plan + <b>Pro trial</b> · ' + a.daysLeft + (a.daysLeft === 1 ? ' day' : ' days') + ' left · ends ' + esc(fmtDate(a.ends))
             : a.mode === 'recheck' ? 'Pro · needs a quick online check'
-            : 'Free plan ✓ · quotes, invoices, customers and paint orders' + (a.mode === 'expired' ? '<br><span class="muted">' + (a.lapsed ? 'Pro subscription ended' : 'Pro trial ended') + '</span>' : '')) + '</p>' +
+            : 'Free plan ✓ · quotes, invoices, customers and paint lists' + (a.mode === 'expired' ? '<br><span class="muted">' + (a.lapsed ? 'Pro subscription ended' : 'Pro trial ended') + '</span>' : '')) + '</p>' +
           (a.mode === 'free' || a.mode === 'expired' ? '<p class="muted small">Pro adds the commercial blueprint takeoff' + (a.trialAvailable ? ', with a 14-day free trial' : '') + '.</p>' : '');
       })() + '<a class="btn ' + (access().mode === 'active' ? '' : 'btn-primary') + ' full" href="#/upgrade">' + (access().mode === 'active' ? 'View plan' : 'About Pro') + '</a></section>' : '') +
       (CFG.analytics && isOwnerHint() ? '<section class="card"><h2 class="card-title">📊 Owner dashboard</h2><p class="muted small" style="margin-top:0">Sign-ups, Pro trials and subscribers, and what painters use. Only you can see it.</p>' +
