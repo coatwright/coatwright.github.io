@@ -166,7 +166,7 @@ Legend: ✅ done · 🔄 in progress · ⬜ not started
 - ✅ Free for painters (replaces the 60-days-then-$500 plan): **live 2026-12-04**. Everything free except **Coatwright Pro** = commercial blueprint takeoff ($59 CAD/mo or $590/yr in Canada, $45/$450 USD elsewhere); 14-day Pro trial the painter starts in the app (no card), demo plan stays free; website pricing (Free vs Pro, CAD/USD by visitor), FAQ, Terms, Privacy, marketing copy and `BILLING_SETUP.md` updated (no paying users existed, so nobody to move)
 - ✅ Owner: Stripe new plan done (4 prices: $59/$590 CAD, $45/$450 USD; 59 CAD monthly is the product default; old $24/$199 prices archived and their links deactivated; FOUNDER code inactive; 4 new Payment Links, Managed Payments on) → Claude added the links to `app/billing.js` (cache v41)
 - ✅ Owner checked the live Pro checkout: CA$59.00 per month, new Pro description, email filled in, tax added after the address (PR #70 live)
-- ⬜ Optional: Stripe → Settings → Branding: upload the Coatwright logo and brand colour so checkout shows the logo instead of a generic icon
+- ✅ Owner: Stripe Branding set (Coatwright logo + #1f5eff), so checkout shows the logo
 - ✅ Explainer video ending updated: "Free for painters · Get started free" with new narration (v6 on the site)
 - ⬜ Later: owner dashboard revenue figure for CAD/USD Pro (needs an `analytics.sql` update run by the owner)
 - ⬜ Painters who don't use English: the painter screens in the main languages of the stores' painters (ask Edwin which), plus a simple "just order paint" mode with no quoting
@@ -338,3 +338,4 @@ Legend: ✅ done · 🔄 in progress · ⬜ not started
 - **2026-12-04** — Built the free-for-painters change (approved): `app/billing.js` (free plan always works; `pro` flag; Pro trial on request; CAD/USD prices and links), app Pro page, banners, settings card, owner dashboard (Pro trials/subscribers), takeoff gate (demo stays free); website pricing/hero/FAQ/CTAs, Terms, Privacy, marketing copy, `BILLING_SETUP.md` new-plan steps. Tests updated; cache v40. Not live yet.
 - **2026-12-04** — Published the free-for-painters change (PR #68). Store ordering shown as "coming soon" on the pricing. Explainer video ending re-made ("Free for painters", new narration) and reposted on the site (v6).
 - **2026-12-04** — Owner finished the Stripe new-plan steps (via Claude in Chrome). Claude added the four Pro Payment Links (CAD/USD × monthly/yearly) to `app/billing.js`; checked each currency's buttons use the right link with the account attached. Cache v41.
+- **2026-12-04** — Owner confirmed the live Pro checkout (CA$59.00/month) and set Stripe Branding (logo + Coatwright blue).
