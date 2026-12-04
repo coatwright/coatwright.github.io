@@ -234,6 +234,9 @@
   function sym() { return CUR.symbol(settings.currency); }
   /** Coatwright's own prices are in US dollars; say so to painters who use another currency. */
   function usd(n) { return (settings.currency === 'USD' ? '$' : 'US$') + n; }
+  /** A Coatwright Pro price in the currency the painter pays it in: "$59 CAD" or "$45" / "US$45". */
+  function proMoney(n, cur) { return (cur || BL.payCurrency(settings.currency)) === 'CAD' ? '$' + n + ' CAD' : usd(n); }
+  function proPrices() { return BL.prices(BC, settings.currency); }
   function fmtDate(ts) {
     return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   }
@@ -299,6 +302,7 @@
     if (view === 'signin') { if (!accountsOn() || signedIn()) { location.hash = '#/'; return; } renderSignin(); return; }
     if ((view === 'job' || view === 'quote' || view === 'invoice' || view === 'takeoff') && !job) { location.hash = '#/'; return; }
     if (view === 'takeoff' && (job.mode !== 'takeoff' || !job.takeoff)) { location.hash = '#/job/' + job.id; return; }
+    if (view === 'takeoff' && !job.sample && !access().pro) { proReturn = location.hash; location.hash = '#/upgrade'; return; }
     if (view === 'takeoff') renderTakeoff(job);
     else if (view === 'job') renderJob(job);
     else if (view === 'quote') renderQuote(job);
@@ -432,7 +436,7 @@
         : isIOS() ? '<p class="wz-tip">📲 <b>Tip:</b> tap the Share button, then <b>Add to Home Screen</b>, to open Coatwright like an app.</p>'
           : '<p class="wz-tip">📲 <b>Tip:</b> use your browser menu → <b>Install app</b> or <b>Add to Home screen</b> to open Coatwright like an app.</p>';
       body = welcomeSteps(3) + '<div class="wz-hero"><div class="wz-check">✓</div><h1>You\'re all set' + (settings.ownerName ? ', ' + esc(settings.ownerName.split(' ')[0]) : '') + '!</h1>' +
-        '<p class="muted">Your business details and prices are saved' + (syncOn() ? ' to your account.' : ' on this phone.') + (access().mode === 'trial' ? ' Your <b>' + BC.trialDays + '-day free trial</b> has started. No card needed.' : '') + '</p></div>' +
+        '<p class="muted">Your business details and prices are saved' + (syncOn() ? ' to your account.' : ' on this phone.') + ' Coatwright is <b>free</b>: quotes, invoices, customers and paint orders.</p></div>' +
         '<button class="btn btn-primary btn-xl" data-action="wz-finish" data-v="quote">＋ Create my first quote</button>' +
         '<button class="btn full" data-action="wz-finish" data-v="sample">👀 Explore with a sample quote</button>' + install +
         '<p class="center-text muted small">' + dataPromise() + ' <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></p>';
@@ -456,8 +460,8 @@
   // ---------- Account / sign-in ----------
   function renderSignin() {
     var st = signin;
-    var head = '<div class="wz-hero"><img src="icon.svg" alt="" width="72" height="72"><h1>Start your 14-day free trial</h1>' +
-      '<p class="muted">No credit card. Already have an account? Sign in the same way.</p></div>';
+    var head = '<div class="wz-hero"><img src="icon.svg" alt="" width="72" height="72"><h1>Get started free</h1>' +
+      '<p class="muted">Free for painters. No credit card. Already have an account? Sign in the same way.</p></div>';
     var body;
     if (st.step === 'code') {
       body = '<section class="card"><h2 class="card-title">Check your email</h2>' +
@@ -553,59 +557,61 @@
     return true;
   }
 
-  // ---------- Subscription ----------
+  // ---------- Coatwright Pro (commercial blueprint takeoff) ----------
+  var proReturn = '';   // where to go once Pro is unlocked (the takeoff the painter tried to open)
+  var proPending = null; // { prop } when the painter tapped "I have the drawings" without Pro
+
   function planBanner() {
-    var a = access();
+    var a = access(), pp = proPrices();
     if (a.mode === 'trial') {
-      return '<a class="plan-banner' + (a.daysLeft <= 3 ? ' urgent' : '') + '" href="#/upgrade"><span>⏳</span><div><strong>Free trial: ' +
-        a.daysLeft + (a.daysLeft === 1 ? ' day' : ' days') + ' left</strong><div class="small">Ends ' + esc(fmtDate(a.ends)) + '. Keep every feature for ' + usd(BC.prices.monthly) + '/mo or ' +
-        usd(BC.prices.annual) + '/yr.</div></div><span class="pb-cta">Upgrade</span></a>';
+      return '<a class="plan-banner' + (a.daysLeft <= 3 ? ' urgent' : '') + '" href="#/upgrade"><span>⏳</span><div><strong>Pro trial: ' +
+        a.daysLeft + (a.daysLeft === 1 ? ' day' : ' days') + ' left</strong><div class="small">Blueprint takeoff is free until ' + esc(fmtDate(a.ends)) + '. Keep it for ' + proMoney(pp.monthly) + '/mo or ' +
+        proMoney(pp.annual) + '/yr.</div></div><span class="pb-cta">See Pro</span></a>';
     }
     if (a.mode === 'active' && a.pastDue) {
       return '<a class="plan-banner urgent" href="#/upgrade"><span>💳</span><div><strong>Payment problem</strong><div class="small">Your last payment didn\'t go through. Update your card to keep Coatwright Pro.</div></div><span class="pb-cta">Fix</span></a>';
     }
-    if (a.mode === 'expired' || a.mode === 'recheck') {
-      return '<a class="plan-banner urgent" href="#/upgrade"><span>🔒</span><div><strong>' +
-        (a.mode === 'recheck' ? 'Confirm your subscription' : a.lapsed ? 'Your subscription has ended' : 'Your free trial has ended') + '</strong><div class="small">' +
-        (a.mode === 'recheck' ? 'Connect to the internet so Coatwright can check your subscription.' : 'Your jobs are safe. Upgrade to keep quoting and invoicing.') +
-        '</div></div><span class="pb-cta">' + (a.mode === 'recheck' ? 'Check' : 'Upgrade') + '</span></a>';
+    if (a.mode === 'recheck') {
+      return '<a class="plan-banner urgent" href="#/upgrade"><span>🔒</span><div><strong>Confirm your Pro subscription</strong><div class="small">' +
+        'Connect to the internet so Coatwright can check it. Everything else keeps working.</div></div><span class="pb-cta">Check</span></a>';
     }
     return '';
   }
 
-  /** One-time reminder card at 7, 3 and 1 days left in the trial. */
+  /** One-time reminder card at 7, 3 and 1 days left in the Pro trial. */
   function trialReminderCard() {
     var a = access(), stage = BL.trialReminder(a, settings.trialReminder);
     if (!stage) return '';
-    var d = a.daysLeft, when = d === 1 ? 'Your free trial ends tomorrow' : d + ' days left in your free trial';
+    var d = a.daysLeft, when = d === 1 ? 'Your Pro trial ends tomorrow' : d + ' days left in your Pro trial';
     return '<div class="trial-remind"><button class="icon-btn sm" data-action="trial-remind-dismiss" data-v="' + stage + '" aria-label="Dismiss">✕</button>' +
-      '<strong>⏳ ' + when + '</strong><p class="small">It ends on <b>' + esc(fmtDate(a.ends)) + '</b>. Your jobs and customers stay safe either way. ' +
-      'Pick a plan to keep quoting and invoicing' + (BC.founderSpots ? ', and grab a founding price while spots last' : '') + '.</p>' +
-      '<a class="btn btn-primary full" href="#/upgrade" data-action="trial-remind-dismiss" data-v="' + stage + '">See plans</a></div>';
+      '<strong>⏳ ' + when + '</strong><p class="small">It ends on <b>' + esc(fmtDate(a.ends)) + '</b>. After that, quotes, invoices and paint orders stay free; ' +
+      'pick a Pro plan to keep the blueprint takeoff.</p>' +
+      '<a class="btn btn-primary full" href="#/upgrade" data-action="trial-remind-dismiss" data-v="' + stage + '">See Pro</a></div>';
   }
-
-  var founderLeft = null; // founding spots left (null = unknown)
 
   function planCard(id, title, price, unit, note, badge, featured) {
-    var url = BL.checkoutUrl(BC, id, settings.account);
+    var url = BL.checkoutUrl(BC, id, settings.account, settings.currency);
     return '<div class="plan-card' + (featured ? ' featured' : '') + '">' + (badge ? '<div class="plan-badge">' + badge + '</div>' : '') +
-      '<h3>' + title + '</h3><div class="plan-price">' + usd(price) + '<span>' + unit + '</span></div><p class="muted small">' + note + '</p>' +
+      '<h3>' + title + '</h3><div class="plan-price">' + proMoney(price) + '<span>' + unit + '</span></div><p class="muted small">' + note + '</p>' +
       (url ? '<a class="btn ' + (featured ? 'btn-primary' : '') + ' full" href="' + esc(url) + '" rel="noopener">Choose ' + title + '</a>'
-        : '<span class="btn full disabled">' + (BC.enabled && !signedIn() ? 'Sign in to subscribe' : 'Available soon') + '</span>') + '</div>';
+        : '<span class="btn full disabled">' + (BC.enabled && accountsOn() && !signedIn() ? 'Sign in to subscribe' : 'Available soon') + '</span>') + '</div>';
   }
 
-  /** "Renews Dec 15, 2026 · $24/mo" or "Ends Dec 15, 2026". */
+  /** "Renews Dec 15, 2026 · $59 CAD/mo" or "Ends Dec 15, 2026". */
   function renewLine(a) {
     if (a.comp) return 'Complimentary access (' + esc(a.comp) + '), no subscription needed.';
-    var pp = BL.planPrice(BC, a.plan);
+    var pp = BL.planPrice(BC, a.plan, settings.currency);
     if (!a.renews) return '';
     return a.cancelAtEnd ? 'Ends on <b>' + esc(fmtDate(a.renews)) + '</b> (cancelled)'
-      : 'Renews on <b>' + esc(fmtDate(a.renews)) + '</b> · ' + usd(pp.amount) + pp.unit;
+      : 'Renews on <b>' + esc(fmtDate(a.renews)) + '</b> · ' + proMoney(pp.amount, pp.currency) + pp.unit;
   }
+
+  var PRO_FEATURES = ['Open PDF blueprints and measure walls, ceilings, doors and frames on screen', 'Any scale, typed or found on the plan, in feet or metres',
+    'The bid builds itself: labour hours, materials and price', 'A proposal ready to send to the general contractor'];
 
   function renderUpgrade() {
     track('upgrade_viewed', null, true);
-    var a = access(), deal = BL.annualDeal(BC);
+    var a = access(), pp = proPrices(), deal = BL.annualDeal(BC, settings.currency);
     var thanks = (location.hash.split('/')[2] || '') === 'thanks';
     var portal = BL.portalUrl(BC, settings.account && settings.account.email);
     if (thanks && a.mode !== 'active') {
@@ -614,26 +620,31 @@
       waitForSubscription(0);
       return;
     }
+    var stillFree = '<p class="muted small">Quotes, invoices, customers, schedule and paint orders are <b>free</b>, with or without Pro.</p>';
     var head = a.mode === 'active' ? '<h1 class="ask">' + (thanks ? '🎉 Welcome to Coatwright Pro!' : 'You\'re on Coatwright Pro ✓') + '</h1>' +
-        (a.founderNumber ? '<p class="founder-badge">🔥 Founding Member #' + a.founderNumber + ' of 100</p>' : '') +
+        (a.founderNumber ? '<p class="founder-badge">🔥 Founding Member #' + a.founderNumber + '</p>' : '') +
         '<p class="muted">Plan: <b>' + esc(BL.planName(a.plan)) + '</b>. ' + renewLine(a) + '</p>' +
-        (a.pastDue ? '<p class="small" style="color:var(--danger)">Your last payment didn\'t go through. Please update your card so Coatwright keeps working.</p>' : '') +
+        (a.pastDue ? '<p class="small" style="color:var(--danger)">Your last payment didn\'t go through. Please update your card to keep the blueprint takeoff.</p>' : '') +
         '<p class="muted">Thank you for supporting Coatwright!</p>'
-      : a.mode === 'expired' ? '<h1 class="ask">' + (a.lapsed ? 'Your subscription has ended' : 'Your free trial has ended') + '</h1><p class="muted">Your jobs, customers and numbers are all still here. Pick a plan to keep quoting and invoicing.</p>'
-      : a.mode === 'recheck' ? '<h1 class="ask">Confirm your subscription</h1><p class="muted">Connect to the internet and tap Check below.</p>'
-      : a.mode === 'trial' ? '<h1 class="ask">Keep Coatwright after your trial</h1><p class="muted">' + a.daysLeft + (a.daysLeft === 1 ? ' day' : ' days') + ' left in your free trial (ends ' + esc(fmtDate(a.ends)) + '). Every plan includes everything.</p>'
-      : '<h1 class="ask">Coatwright Pro</h1><p class="muted">Plans are coming soon. Everything is free while we get ready.</p>';
-    var showFounder = BC.checkout.monthly && founderLeft !== 0;
+      : a.mode === 'open' ? '<h1 class="ask">Coatwright Pro</h1><p class="muted">Everything, including the blueprint takeoff, is free while we get ready.</p>'
+      : a.mode === 'recheck' ? '<h1 class="ask">Confirm your Pro subscription</h1><p class="muted">Connect to the internet and tap Check below.</p>'
+      : '<div class="pro-hero"><span class="pro-tag">⭐ Coatwright Pro</span><h1 class="ask">' +
+          (a.mode === 'trial' ? 'Your Pro trial: ' + a.daysLeft + (a.daysLeft === 1 ? ' day' : ' days') + ' left'
+            : a.mode === 'expired' ? (a.lapsed ? 'Your Pro subscription has ended' : 'Your Pro trial has ended')
+            : 'Bid commercial jobs straight from the blueprints') + '</h1>' +
+          (a.mode === 'trial' ? '<p class="muted">Free until ' + esc(fmtDate(a.ends)) + '. Pick a plan to keep the blueprint takeoff after that.</p>'
+            : a.mode === 'expired' ? '<p class="muted">Your takeoff jobs are saved. Pick a plan to open them again.</p>' : '') +
+          '<ul class="ticks-app">' + PRO_FEATURES.map(function (f) { return '<li>' + f + '</li>'; }).join('') + '</ul>' +
+          (a.trialAvailable ? '<button class="btn btn-primary btn-xl" data-action="pro-trial-start">Start my free 14-day Pro trial</button>' +
+            '<p class="muted small center-text">No credit card. Nothing to cancel: it simply ends.</p>' : '') +
+        '</div>' + stillFree;
     app.innerHTML =
-      '<div class="page-head"><a href="#/" class="back">‹ Jobs</a><span class="muted small">Plans</span></div>' + head +
-      (a.mode !== 'active' ? '<div class="plans-app">' +
-        (showFounder ? planCard('founder', 'Founding member', BC.prices.founder, '/mo', 'Half price for as long as you stay subscribed, for the first ' + BC.founderSpots + ' paying customers.' +
-          (founderLeft != null && founderLeft >= 0 ? ' <b>' + founderLeft + ' of ' + BC.founderSpots + ' spots left.</b>' : ''), '🔥 Limited', false) : '') +
-        planCard('annual', 'Yearly', BC.prices.annual, '/yr', 'Just ' + usd(deal.perMonth.toFixed(2)) + '/mo. Save ' + deal.savePct + '% vs monthly.', 'Best value', true) +
-        planCard('monthly', 'Monthly', BC.prices.monthly, '/mo', 'Cancel anytime.', '', false) + '</div>' +
-        '<ul class="ticks-app"><li>Unlimited quotes and invoices</li><li>Interior, exterior, cabinets, floors and commercial</li>' +
-        '<li>Job tracking, schedule, customers and profit stats</li><li>' + dataPromise(true) + '</li></ul>' +
-        '<p class="muted small center-text">Secure checkout by Stripe. Prices in US dollars; you\'ll see your local currency and any tax at checkout.</p>' : '') +
+      '<div class="page-head"><a href="#/" class="back">‹ Jobs</a><span class="muted small">Coatwright Pro</span></div>' + head +
+      (a.mode !== 'active' && a.mode !== 'open' ? (a.trialAvailable ? '<h2 class="plans-or">Or subscribe now</h2>' : '') + '<div class="plans-app">' +
+        planCard('annual', 'Yearly', pp.annual, '/yr', 'Just ' + proMoney(deal.perMonth.toFixed(2)) + '/mo. Two months free.', 'Best value', !a.trialAvailable) +
+        planCard('monthly', 'Monthly', pp.monthly, '/mo', 'Cancel anytime.', '', false) + '</div>' +
+        '<p class="muted small center-text">Secure checkout by Stripe. ' + (pp.currency === 'CAD' ? 'Prices in Canadian dollars, plus tax.'
+          : settings.currency === 'USD' ? 'Prices in US dollars, plus any tax.' : 'Prices in US dollars; you\'ll see your local currency and any tax at checkout.') + '</p>' : '') +
       '<section class="card"><h2 class="card-title">' + (a.mode === 'active' ? 'Manage your subscription' : 'Already subscribed?') + '</h2>' +
       (a.mode === 'active' && a.comp
         ? '<p class="muted small" style="margin-top:0">This account has complimentary access, so there\'s nothing to pay or manage.</p>'
@@ -645,13 +656,25 @@
           '<button class="btn full" data-action="sub-check"' + (BC.enabled ? '' : ' disabled') + '>🔄 Check my subscription</button>' +
           (portal ? '<a class="btn btn-ghost full" style="margin-top:10px" href="' + esc(portal) + '" target="_blank" rel="noopener">Manage or cancel</a>' : '')) +
       '</section>' +
-      '<p class="center-text muted small">Questions? <a href="mailto:hello@getcoatwright.com?subject=Coatwright%20subscription">hello@getcoatwright.com</a></p>';
-    if (BC.enabled && BC.checkout.monthly && accountsOn() && founderLeft === null) {
-      founderLeft = -1; // asking
-      AC.founderSpotsLeft(CFG).then(function (n) { founderLeft = isFinite(n) ? n : null; })
-        .catch(function () { founderLeft = null; })
-        .then(function () { if ((location.hash.split('/')[1] || '') === 'upgrade' && founderLeft !== -1) renderUpgrade(); });
-    }
+      '<p class="center-text muted small">Questions? <a href="mailto:hello@getcoatwright.com?subject=Coatwright%20Pro">hello@getcoatwright.com</a></p>';
+  }
+
+  /** Start the free Pro trial, then carry on to whatever the painter was opening. */
+  function startProTrial() {
+    if (!access().trialAvailable) return;
+    settings.proTrialStart = Date.now(); saveSettings();
+    track('pro_trial_started');
+    toast('⭐ Pro trial started: 14 days of blueprint takeoff, free');
+    if (proPending) { var pend = proPending; proPending = null; proReturn = ''; createTakeoff(pend.prop); return; }
+    var back = proReturn; proReturn = '';
+    location.hash = back || '#/new/commercial';
+  }
+
+  function createTakeoff(prop) {
+    var tj = newJob('commercial', prop || 'office');
+    tj.mode = 'takeoff'; ensureTakeoff(tj); touch(tj);
+    track('quote_created', { type: 'commercial', mode: 'takeoff' }); track('takeoff_started');
+    location.hash = '#/takeoff/' + tj.id;
   }
 
   /** After Stripe checkout: keep checking for a few seconds until the webhook has recorded the subscription. */
@@ -772,7 +795,7 @@
       '<div class="page-head"><a href="#/new" class="back">‹ Back</a><span class="muted small">Step 2 of 2</span></div>' +
       '<div class="tag">' + t.icon + ' ' + t.label + '</div>' +
       (type === 'commercial' && T ? '<button type="button" class="pick big to-pick" data-action="create-takeoff" data-prop="office"><span class="pick-icon">📄</span>' +
-        '<span><strong>I have the drawings</strong><span class="muted small"><b>(Blueprint takeoff)</b> <span class="beta">BETA</span><br>Open the PDF plans, measure walls, ceilings and doors on screen, get the bid</span></span><span class="chev">›</span></button>' +
+        '<span><strong>I have the drawings</strong><span class="muted small"><b>(Blueprint takeoff)</b> <span class="beta">⭐ PRO</span>' + (access().pro ? '' : ' <b>14 days free</b>') + '<br>Open the PDF plans, measure walls, ceilings and doors on screen, get the bid</span></span><span class="chev">›</span></button>' +
         '<button type="button" class="link to-demo-link" data-action="to-demo">👀 See a demo: a sample office plan, already measured</button>' : '') +
       '<h1 class="ask">What type of property?</h1>' +
       '<div class="pick-list' + (t.properties.length > 6 ? ' grid' : '') + '">' + t.properties.map(function (p) {
@@ -1808,14 +1831,15 @@
       (!isInstalled() ? '<section class="card"><h2 class="card-title">📲 Install on your phone</h2>' +
         '<p class="muted small" style="margin-top:0">Add Coatwright to your home screen so it opens like a regular app.</p>' +
         '<a class="btn btn-ghost full" href="#/install">Show me how</a></section>' : '') +
-      (BC.enabled ? '<section class="card"><h2 class="card-title">⭐ Subscription</h2>' + (function () {
+      (BC.enabled ? '<section class="card"><h2 class="card-title">⭐ Your plan</h2>' + (function () {
         var a = access();
-        return (a.founderNumber && a.mode === 'active' ? '<p class="founder-badge">🔥 Founding Member #' + a.founderNumber + ' of 100</p>' : '') +
-          '<p class="small" style="margin-top:0">' + (a.mode === 'active' ? 'Coatwright Pro · ' + esc(BL.planName(a.plan)) + ' ✓<br>' + renewLine(a)
-          : a.mode === 'trial' ? 'Free trial · <b>' + a.daysLeft + (a.daysLeft === 1 ? ' day' : ' days') + ' left</b> · ends ' + esc(fmtDate(a.ends))
-            : a.mode === 'recheck' ? 'Pro · needs a quick online check' : (a.lapsed ? 'Subscription ended' : 'Free trial ended') + ' · view and export only') + '</p>';
-      })() + '<a class="btn ' + (access().mode === 'active' ? '' : 'btn-primary') + ' full" href="#/upgrade">' + (access().mode === 'active' ? 'View plan' : 'See plans') + '</a></section>' : '') +
-      (CFG.analytics && isOwnerHint() ? '<section class="card"><h2 class="card-title">📊 Owner dashboard</h2><p class="muted small" style="margin-top:0">Sign-ups, trials, paying customers and what painters use. Only you can see it.</p>' +
+        return '<p class="small" style="margin-top:0">' + (a.mode === 'active' ? 'Coatwright Pro · ' + esc(BL.planName(a.plan)) + ' ✓<br>' + renewLine(a)
+          : a.mode === 'trial' ? 'Free plan + <b>Pro trial</b> · ' + a.daysLeft + (a.daysLeft === 1 ? ' day' : ' days') + ' left · ends ' + esc(fmtDate(a.ends))
+            : a.mode === 'recheck' ? 'Pro · needs a quick online check'
+            : 'Free plan ✓ · quotes, invoices, customers and paint orders' + (a.mode === 'expired' ? '<br><span class="muted">' + (a.lapsed ? 'Pro subscription ended' : 'Pro trial ended') + '</span>' : '')) + '</p>' +
+          (a.mode === 'free' || a.mode === 'expired' ? '<p class="muted small">Pro adds the commercial blueprint takeoff' + (a.trialAvailable ? ', with a 14-day free trial' : '') + '.</p>' : '');
+      })() + '<a class="btn ' + (access().mode === 'active' ? '' : 'btn-primary') + ' full" href="#/upgrade">' + (access().mode === 'active' ? 'View plan' : 'About Pro') + '</a></section>' : '') +
+      (CFG.analytics && isOwnerHint() ? '<section class="card"><h2 class="card-title">📊 Owner dashboard</h2><p class="muted small" style="margin-top:0">Sign-ups, Pro trials and subscribers, and what painters use. Only you can see it.</p>' +
         '<a class="btn btn-primary full" href="#/owner">Open owner dashboard</a></section>' : '') +
       '<section class="card"><h2 class="card-title">🔒 Your data</h2>' +
       (syncReady() && accountsOn() && signedIn() ? '<p class="muted small" style="margin-top:0">☁️ <b>Cloud backup is on.</b> Your jobs, customers, expenses and settings are saved privately to your account and ' +
@@ -2645,7 +2669,7 @@
     invoice_email: 'Invoices emailed', invoice_share: 'Invoices shared', invoice_print: 'Invoice PDFs saved', invoice_copy: 'Invoices copied',
     payment_added: 'Payments logged', expense_added: 'Expenses logged', takeoff_started: 'Takeoffs started', takeoff_opened: 'Takeoff opened',
     takeoff_plan_added: 'Plans added (PDF)', takeoff_measure: 'Takeoff measurements', takeoff_typed: 'Typed totals (Adobe/Bluebeam)',
-    demo_opened: 'Demo plan opened', setup_video_opened: 'Setup video watched', upgrade_viewed: 'Plans page viewed', checkout_clicked: 'Checkout clicked', sample_created: 'Sample quote opened'
+    demo_opened: 'Demo plan opened', setup_video_opened: 'Setup video watched', upgrade_viewed: 'Pro page viewed', pro_trial_started: 'Pro trial started', checkout_clicked: 'Checkout clicked', sample_created: 'Sample quote opened'
   };
   function isOwnerHint() { return !!(settings.comp && /^owner$/i.test(String(settings.comp.note || '').trim())); }
 
@@ -2661,7 +2685,6 @@
   function ownerBody() {
     if (ownerErr) return '<div class="inst-warn">' + esc(ownerErr) + '</div>';
     var d = ownerData || {}, n = function (x) { return Number(x) || 0; };
-    var conv = n(d.paying) + n(d.endedTrials) ? Math.round(n(d.paying) / (n(d.paying) + n(d.endedTrials)) * 100) + '%' : '—';
     var plans = d.byPlan || {};
     var days = d.signupsByDay || [], max = Math.max(1, Math.max.apply(null, days.map(function (x) { return n(x.n); })));
     var W = 600, H = 120, bw = W / Math.max(1, days.length);
@@ -2675,15 +2698,13 @@
     var pill = function (p) {
       if (p.comp) return '<span class="pill">🎁 ' + esc(p.comp) + '</span>';
       if (p.paying) return '<span class="pill st-paid">⭐ ' + esc(BL.planName(p.plan || '')) + (p.founder ? ' #' + p.founder : '') + (p.cancelling ? ' · cancelling' : '') + (p.status === 'past_due' ? ' · payment problem' : '') + '</span>';
-      var ends = Date.parse(p.trialEnds);
-      return ends > Date.now() ? '<span class="pill">⏳ Trial · ends ' + esc(fmtShort(S.isoDate(ends))) + '</span>' : '<span class="pill late">Trial ended</span>';
+      return '<span class="pill">Free plan</span>';
     };
     return '<div class="stats owner-kpis">' +
       stat('Painters signed up', n(d.users)) + stat('New this week', n(d.signups7) + ' <small>(' + n(d.signups30) + ' in 30 days)</small>') +
-      stat('Active trials', n(d.activeTrials)) + stat('Paying customers', n(d.paying) + (n(d.cancelling) ? ' <small>(' + n(d.cancelling) + ' cancelling)</small>' : '')) +
-      stat('Monthly revenue', 'US$' + n(d.mrrUsd).toLocaleString('en-US', { maximumFractionDigits: 0 })) + stat('Trial → paid', conv) +
-      stat('Founding spots', n(d.founders) + ' <small>of 100</small>') + stat('Active this week', n(d.active7) + ' <small>(' + n(d.active30) + ' this month)</small>') +
-      stat('Complimentary', n(d.comp)) + stat('Plans', ['founder', 'monthly', 'annual'].map(function (k) { return n(plans[k]) + ' ' + BL.planName(k).toLowerCase(); }).join('<br>')) + '</div>' +
+      stat('Pro trials started', n((d.events30 || {}).pro_trial_started) + ' <small>(30 days)</small>') + stat('Pro subscribers', n(d.paying) + (n(d.cancelling) ? ' <small>(' + n(d.cancelling) + ' cancelling)</small>' : '')) +
+      stat('Active this week', n(d.active7) + ' <small>(' + n(d.active30) + ' this month)</small>') +
+      stat('Complimentary', n(d.comp)) + stat('Pro plans', ['monthly', 'annual'].map(function (k) { return n(plans[k]) + ' ' + BL.planName(k).toLowerCase(); }).join('<br>')) + '</div>' +
       '<section class="card"><h2 class="card-title">Sign-ups, last 30 days</h2><svg class="owner-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Sign-ups per day">' + bars + '</svg>' +
       '<div class="owner-axis muted small"><span>' + esc(days[0] ? fmtShort(days[0].day) : '') + '</span><span>Today</span></div></section>' +
       '<section class="card"><h2 class="card-title">What painters used (last 30 days)</h2>' +
@@ -2955,12 +2976,11 @@
       return;
     }
     if (action === 'create-takeoff') {
-      var tj = newJob('commercial', el.dataset.prop || 'office');
-      tj.mode = 'takeoff'; ensureTakeoff(tj); touch(tj);
-      track('quote_created', { type: 'commercial', mode: 'takeoff' }); track('takeoff_started');
-      location.hash = '#/takeoff/' + tj.id;
+      if (!access().pro) { proPending = { prop: el.dataset.prop || 'office' }; location.hash = '#/upgrade'; return; }
+      createTakeoff(el.dataset.prop);
       return;
     }
+    if (action === 'pro-trial-start') { startProTrial(); return; }
     if (action.indexOf('to-') === 0 && document.body.dataset.view === 'takeoff' && toClick(action, el)) return;
     var job = currentJob();
     var i = el.dataset.i != null ? +el.dataset.i : null;
