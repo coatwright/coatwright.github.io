@@ -1925,7 +1925,10 @@
   var T = window.Takeoff;
   var to = { jobId: null, viewer: null, pdf: null, planId: null, page: 1, tool: 'measure', systemId: null, zoneId: null,
     selected: null, panel: 'takeoff', mtab: 'plan', ortho: false, countMark: null, history: [], missing: false, loading: false,
-    foundScale: null, editSys: null };
+    foundScale: null, editSys: null, find: null, texts: {}, rec: null };
+  var F = window.Finishes, CMD = window.Commands;
+  function newFind() { return { q: '', label: '', hits: null, idx: 0, planId: null, scan: null, scanPlan: null, busy: '', cat: '', added: {} }; }
+  to.find = newFind();
 
   function toJob() { return findJob(to.jobId); }
   function toSys(t, id) { return (t.systems || []).find(function (s) { return s.id === id; }); }
@@ -1956,7 +1959,8 @@
     if (to.jobId !== job.id) {
       if (to.viewer) to.viewer.destroy();
       to = Object.assign(to, { jobId: job.id, viewer: null, pdf: null, planId: t.plans[0] ? t.plans[0].id : null, page: 1,
-        tool: 'measure', selected: null, countMark: null, history: [], missing: false, foundScale: null, editSys: null, mtab: t.plans.length ? 'plan' : 'takeoff' });
+        tool: 'measure', selected: null, countMark: null, history: [], missing: false, foundScale: null, editSys: null, mtab: t.plans.length ? 'plan' : 'takeoff',
+        find: newFind(), texts: {} });
       track('takeoff_opened', { demo: !!job.sample }, true);
     }
     if (!toSys(t, to.systemId)) to.systemId = t.systems[0] ? t.systems[0].id : null;
@@ -1967,9 +1971,9 @@
       '<div class="to-title"><b>' + esc(title) + '</b><span class="muted small">Blueprint takeoff <span class="beta">BETA</span></span></div>' +
       '<div class="to-total"><span class="muted small">Bid total</span><b data-out="to-total"></b></div>' +
       '<a class="btn btn-primary to-proposal" href="#/quote/' + job.id + '">Proposal ›</a></div>' +
-      '<div class="to-mtabs" role="tablist">' + [['plan', '📄 Plan'], ['takeoff', '📏 Takeoff'], ['bid', '💲 Bid']].map(function (x) {
+      '<div class="to-mtabs" role="tablist">' + [['plan', '📄 Plan'], ['takeoff', '📏 Takeoff'], ['finishes', '🔎 Find'], ['bid', '💲 Bid']].map(function (x) {
         return '<button type="button" role="tab" data-action="to-mtab" data-v="' + x[0] + '" class="' + (to.mtab === x[0] ? 'on' : '') + '">' + x[1] + '</button>';
-      }).join('') + '</div>' +
+      }).join('') + '</div>' + cmdBarHtml() +
       '<div class="to-body"><section class="to-planwrap">' +
       '<div class="to-plantools" data-out="to-plantools"></div>' +
       '<div class="to-stage" id="to-stage"></div>' +
@@ -1979,6 +1983,11 @@
       '<div class="to-dropzone"><div>📄 Drop the PDF to add it</div></div></div>';
     sizeTakeoff();
     document.getElementById('to-file').addEventListener('change', onPlanFile);
+    document.getElementById('to-cmd').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var inp = document.getElementById('to-cmd-in'), txt = inp.value.trim();
+      if (txt) { inp.value = ''; inp.blur(); runCommand(txt, false); }
+    });
     bindPlanDrop(app.querySelector('.to'));
     toRefresh(true);
     openCurrentPlan();
@@ -2112,6 +2121,11 @@
           return { id: m.id, kind: m.kind, pts: m.pts, closed: m.closed, color: s ? s.color : '#888', selected: m.id === to.selected };
         });
       },
+      highlights: function () {
+        var f = to.find;
+        if (!f.hits || f.planId !== to.planId) return [];
+        return f.hits.map(function (h, i) { return { boxes: h.boxes, on: i === f.idx, page: h.page }; }).filter(function (h) { return h.page === to.page; });
+      },
       onDraft: function () { toRefreshHint(); },
       draftColor: function () { var s = toSys(toJob().takeoff, to.systemId); return s ? s.color : '#1f5eff'; },
       liveLabel: function (kind, pts) {
@@ -2209,8 +2223,12 @@
   }
 
   function hintHtml(t) {
+    var plan = toPlan(t), f = to.find;
+    if (!plan || to.missing || !to.viewer) return '';
+    return (f.hits && f.hits.length && f.planId === to.planId ? findNavHtml(f) : '') + hintBase(t);
+  }
+  function hintBase(t) {
     var plan = toPlan(t), s = toSys(t, to.systemId), v = to.viewer;
-    if (!plan || to.missing || !v) return '';
     var sc = plan.scales && plan.scales[to.page];
     if (to.tool === 'scale' || !sc) {
       return '<div class="to-hint-row"><b>📐 Drawing scale for this page</b>' +
@@ -2375,9 +2393,9 @@
     var job = toJob(), panel = document.getElementById('to-panel');
     if (!job || !panel) return;
     var t = job.takeoff, c = T.calc(job, settings);
-    var html = '<div class="to-ptabs" role="tablist">' + [['takeoff', '📏 Takeoff'], ['bid', '💲 Bid']].map(function (x) {
+    var html = '<div class="to-ptabs" role="tablist">' + [['takeoff', '📏 Takeoff'], ['finishes', '🔎 Finishes'], ['bid', '💲 Bid']].map(function (x) {
       return '<button type="button" role="tab" data-action="to-panel" data-v="' + x[0] + '" class="' + (to.panel === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="to-pbody">' + (to.panel === 'bid' ? bidPanel(t, c) : takeoffPanel(t, c)) + '</div>' +
+      '<div class="to-pbody">' + (to.panel === 'bid' ? bidPanel(t, c) : to.panel === 'finishes' ? finishesPanel(t) : takeoffPanel(t, c)) + '</div>' +
       '<datalist id="paint-brands-to">' + ['Sherwin-Williams', 'Benjamin Moore', 'PPG', 'Behr', 'Dulux', 'Cloverdale', 'General Paint', 'Rust-Oleum', 'Tnemec', 'Carboline']
         .map(function (b) { return '<option value="' + esc(b) + '">'; }).join('') + '</datalist>';
     var focusInside = panel.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
@@ -2448,6 +2466,7 @@
     var tag = (document.activeElement && document.activeElement.tagName) || '';
     if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
     var v = to.viewer;
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey) { var ci = document.getElementById('to-cmd-in'); if (ci) { e.preventDefault(); ci.focus(); } return; }
     if (e.key === 'Enter' && v.drawing()) { e.preventDefault(); v.finish(); }
     else if (e.key === 'Escape') { if (v.drawing()) v.cancel(); else { to.selected = null; v.draw(); } toRefresh(); }
     else if ((e.key === 'Backspace' || e.key === 'Delete') && v.drawing()) { e.preventDefault(); v.undoPoint(); }
@@ -2480,6 +2499,19 @@
         if (d.v === 'plan' && v) setTimeout(function () { v.fit(); }, 30);
         return true;
       case 'to-panel': to.panel = d.v; toRefresh(true); return true;
+      case 'to-scan': runScan(d.cat || ''); return true;
+      case 'to-find-item': findItem(d.cat, d.id); return true;
+      case 'to-find-add': addFound(d.cat, d.id); return true;
+      case 'to-find-step': if (to.find.hits && to.find.hits.length) goToHit((to.find.idx + Number(d.v) + to.find.hits.length) % to.find.hits.length); return true;
+      case 'to-find-page': {
+        var fi = (to.find.hits || []).findIndex(function (h) { return h.page === Number(d.v); });
+        if (fi !== -1) goToHit(fi); else goPage(Number(d.v));
+        return true;
+      }
+      case 'to-find-clear': clearFind(); return true;
+      case 'to-mic': startMic(); return true;
+      case 'to-cmd-help': { var hb = document.getElementById('to-cmd-help'); if (hb) hb.hidden = !hb.hidden; return true; }
+      case 'to-cmd-try': { var hb2 = document.getElementById('to-cmd-help'); if (hb2) hb2.hidden = true; runCommand(d.v, false); return true; }
       case 'to-add-plan': document.getElementById('to-file').click(); return true;
       case 'to-page': {
         var plan = toPlan(t); if (!plan || !to.pdf) return true;
@@ -2579,6 +2611,298 @@
     return false;
   }
 
+  // ----- Find on the plan: search the drawings, scan for finishes (finishes.js), typed & voice commands (commands.js) -----
+  // Everything reads the words already printed in the PDF, on the device. Scanned (picture-only) sheets have no words to read.
+  var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function cmdBarHtml() {
+    return '<form class="to-cmd" id="to-cmd" autocomplete="off"><span class="to-cmd-icon" aria-hidden="true">💬</span>' +
+      '<input id="to-cmd-in" type="text" enterkeyhint="go" aria-label="Type a command" placeholder="' + (window.innerWidth < 600 ? 'Try “find PT-2” or “page 3”' : 'Type or say a command: “find PT-2”, “page 3”, “measure walls”') + '">' +
+      (SpeechRec ? '<button type="button" class="to-mic" data-action="to-mic" title="Speak a command" aria-label="Speak a command">🎤</button>' : '') +
+      '<button type="submit" class="btn btn-primary sm">Go</button>' +
+      '<button type="button" class="to-tool sm" data-action="to-cmd-help" title="What can I say?" aria-label="What can I say?">?</button></form>' +
+      '<div class="to-cmd-help" id="to-cmd-help" hidden><b>Things you can type or say</b> <span class="muted small">(tap one to try it)</span><ul>' + CMD.HELP.map(function (h) {
+        var first = h[0].split(' · ')[0];
+        return '<li><button type="button" class="link" data-action="to-cmd-try" data-v="' + esc(first) + '">' + esc(h[0]) + '</button> <span class="muted small">' + esc(h[1]) + '</span></li>';
+      }).join('') + '</ul>' + (SpeechRec ? '<p class="muted small">🎤 Voice uses your browser\'s speech-to-text. Tap the mic, then speak.</p>' : '<p class="muted small">🎤 Voice commands work in Chrome, Edge and Safari.</p>') + '</div>';
+  }
+  function findNavHtml(f) {
+    var h = f.hits[f.idx], pages = [];
+    f.hits.forEach(function (x) { if (pages.indexOf(x.page) === -1) pages.push(x.page); });
+    return '<div class="to-hint-row to-findnav"><span>🔎 <b>' + esc(f.label) + '</b>: ' + (f.idx + 1) + ' of ' + f.hits.length +
+      (pages.length > 1 ? ' <span class="muted small">(page ' + h.page + ', ' + pages.length + ' pages)</span>' : '') + '</span>' +
+      '<button type="button" class="btn sm" data-action="to-find-step" data-v="-1" aria-label="Previous match">‹</button>' +
+      '<button type="button" class="btn btn-primary sm" data-action="to-find-step" data-v="1" aria-label="Next match">Next ›</button>' +
+      '<button type="button" class="btn sm" data-action="to-find-clear">✕ Clear</button></div>';
+  }
+  function finishesPanel(t) {
+    var f = to.find, plan = toPlan(t), out = '';
+    out += '<form class="fx-search" data-form="to-find"><input id="fx-q" type="search" enterkeyhint="search" aria-label="Search the drawings" placeholder="Search the drawings: PT-2, vinyl, A-201…" value="' + esc(f.q) + '">' +
+      '<button type="submit" class="btn btn-primary sm">Search</button></form>';
+    if (!plan || to.missing) return out + '<p class="muted small">Add a PDF plan first. Search and the finishes scan read the words printed on the drawings.</p>';
+    if (f.busy) out += '<p class="fx-busy">⏳ ' + esc(f.busy) + '</p>';
+    if (f.hits && f.planId === to.planId) {
+      var byPage = {};
+      f.hits.forEach(function (h) { byPage[h.page] = (byPage[h.page] || 0) + 1; });
+      out += f.hits.length ? '<div class="fx-hits"><div><b>' + f.hits.length + '</b> found for “' + esc(f.label) + '”' +
+          '<button type="button" class="link" data-action="to-find-clear">Clear</button></div><div class="fx-pages">' + Object.keys(byPage).map(function (pg) {
+            return '<button type="button" class="chip' + (+pg === to.page ? ' on' : '') + '" data-action="to-find-page" data-v="' + pg + '">Page ' + pg + ' <span class="muted">· ' + byPage[pg] + '</span></button>';
+          }).join('') + '</div></div>'
+        : '<div class="fx-hits"><b>Nothing found</b> for “' + esc(f.label) + '” in ' + esc(plan.name.replace(/\.pdf$/i, '')) + '.' + (f.scanBlank ? ' ' + f.scanBlank : '') + '</div>';
+    }
+    out += '<div class="fx-scan"><button type="button" class="btn ' + (f.scan && f.scanPlan === to.planId ? '' : 'btn-primary ') + 'full" data-action="to-scan">🔎 ' + (f.scan && f.scanPlan === to.planId ? 'Scan again' : 'Scan this plan for finishes') + '</button>' +
+      '<p class="muted small">Finds paint & accent colours (PT-1…), wall coverings (WC-1…), wall types, ceiling types (ACT-1…) and special coatings written on the drawings. Tap one to see where it is.</p></div>';
+    var r = f.scanPlan === to.planId ? f.scan : null;
+    if (r) {
+      if (r.schedules.length) out += '<div class="fx-note">📋 Finish schedule or legend on ' + r.schedules.map(function (pg) {
+        return '<button type="button" class="link" data-action="to-find-page" data-v="' + pg + '">page ' + pg + '</button>'; }).join(', ') + '. It has the full descriptions.</div>';
+      if (r.blankPages.length) out += '<div class="fx-note warn">⚠️ ' + (r.textPages ? r.blankPages.length + ' page' + (r.blankPages.length === 1 ? ' is a scanned picture' : 's are scanned pictures') + ' with no readable words (page ' + r.blankPages.slice(0, 8).join(', ') + (r.blankPages.length > 8 ? '…' : '') + '), so ' + (r.blankPages.length === 1 ? 'it was' : 'they were') + ' skipped.'
+        : 'This plan is a scanned picture with no readable words, so it can\'t be scanned. Ask for the original PDF from the architect, or measure as usual.') + '</div>';
+      r.cats.forEach(function (c) {
+        var codes = c.found.filter(function (x) { return x.kind === 'code'; }).length;
+        out += '<details class="fx-cat" data-cat="' + c.key + '"' + (c.found.length && (!f.cat || f.cat === c.key) ? ' open' : '') + '><summary><span>' + c.icon + ' ' + esc(c.label) + '</span><span class="muted small">' +
+          (c.found.length ? (codes ? codes + ' code' + (codes === 1 ? '' : 's') : c.found.length + ' note' + (c.found.length === 1 ? '' : 's')) : 'none found') + '</span></summary>' +
+          (c.found.length ? '<ul class="fx-list">' + c.found.map(function (x) {
+            var on = f.hits && f.label === x.label && f.planId === to.planId, added = f.added[c.key + '|' + x.id];
+            return '<li class="' + (on ? 'on' : '') + '"><button type="button" class="fx-main" data-action="to-find-item" data-cat="' + c.key + '" data-id="' + esc(x.id) + '">' +
+              '<b>' + esc(x.label) + '</b>' + (x.desc ? '<span class="fx-desc">' + esc(x.desc) + '</span>' : '') +
+              '<span class="fx-meta">' + x.count + '× · page' + (x.pages.length === 1 ? ' ' : 's ') + x.pages.slice(0, 6).join(', ') + (x.pages.length > 6 ? '…' : '') + '</span></button>' +
+              (added ? '<span class="fx-added">✓ Added</span>' : x.noAdd ? '' : '<button type="button" class="btn sm" data-action="to-find-add" data-cat="' + c.key + '" data-id="' + esc(x.id) + '" title="Add to the takeoff as a paint system">＋ Add</button>') + '</li>';
+          }).join('') + '</ul>' : '') + '</details>';
+      });
+      out += '<p class="muted small">Always check the finish schedule and specs too. The scan only reads what is written on the sheets.</p>';
+    }
+    return out;
+  }
+
+  /** The words on every page of the open plan, with where they sit (cached per plan). */
+  function planText(progress) {
+    var key = to.planId, pdf = to.pdf;
+    if (to.texts[key]) return Promise.resolve(to.texts[key]);
+    var pages = [], n = pdf.numPages, i = 0;
+    var mul = function (a, b) { return [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]]; };
+    function next() {
+      if (++i > n) { to.texts[key] = pages; return pages; }
+      if (progress && n > 3) progress(i, n);
+      return pdf.getPage(i).then(function (page) {
+        var vp = page.getViewport({ scale: 1 });
+        return page.getTextContent().then(function (tc) {
+          pages.push({ page: i, items: tc.items.filter(function (it) { return it.str && it.transform; }).map(function (it) {
+            var m = mul(vp.transform, it.transform), len = Math.hypot(m[0], m[1]) || 1;
+            return { str: it.str, x: m[4], y: m[5], ux: m[0] / len, uy: m[1] / len, w: it.width || it.str.length * len * 0.5, h: Math.hypot(m[2], m[3]) || it.height || 8 };
+          }) });
+        });
+      }).then(next);
+    }
+    return next();
+  }
+  function needPdf() {
+    var t = toJob().takeoff;
+    if (!toPlan(t) || to.missing) { toast('Add a PDF plan first (＋ Plan)'); return false; }
+    if (!to.pdf) { toast('The plan is still opening. Try again in a second.'); return false; }
+    return true;
+  }
+  function findBusy(msg) { to.find.busy = msg; if (to.panel === 'finishes') toRefresh(true); }
+  function readingMsg(i, n) { findBusy('Reading page ' + i + ' of ' + n + '…'); }
+
+  /** Search the open plan. q: what the painter typed, or a regex source (isRegex) for a scanned note. */
+  function runSearch(q, label, isRegex) {
+    q = String(q || '').trim();
+    if (!q || !needPdf()) return;
+    var f = to.find, planId = to.planId;
+    f.q = isRegex ? '' : q; f.label = label || q;
+    planText(readingMsg).then(function (pages) {
+      if (to.planId !== planId) return;
+      f.busy = ''; f.planId = planId; f.idx = 0;
+      f.hits = F.search(pages, q, isRegex);
+      var blank = pages.filter(function (p) { return !p.items.length; }).length;
+      f.scanBlank = blank === pages.length ? 'This plan is a scanned picture with no readable words.' : blank ? blank + ' scanned page' + (blank === 1 ? '' : 's') + ' couldn\'t be read.' : '';
+      track('takeoff_find', null, true);
+      if (f.hits.length) {
+        var pgs = {}; f.hits.forEach(function (h) { pgs[h.page] = 1; });
+        var np = Object.keys(pgs).length;
+        toast('🔎 ' + f.hits.length + ' found' + (np > 1 ? ' on ' + np + ' pages' : '') + ': ' + f.label);
+        goToHit(0);
+      } else {
+        toast(blank === pages.length ? 'This plan is a scanned picture, so it has no words to search' : 'No “' + f.label + '” on this plan');
+        if (to.viewer) to.viewer.draw();
+        toRefresh(true);
+      }
+    }).catch(function () { f.busy = ''; toast('Couldn\'t read the words on this plan'); toRefresh(true); });
+  }
+  function goPage(n) {
+    if (!to.pdf || n < 1 || n > to.pdf.numPages) { toast('This plan has ' + (to.pdf ? to.pdf.numPages : 0) + ' page' + (to.pdf && to.pdf.numPages === 1 ? '' : 's')); return Promise.resolve(); }
+    if (n === to.page) return Promise.resolve();
+    to.page = n; to.selected = null;
+    return showPlanPage();
+  }
+  function goToHit(i) {
+    var f = to.find, h = f.hits && f.hits[i];
+    if (!h) return;
+    f.idx = i;
+    var tab = to.mtab !== 'plan' && window.innerWidth < 900;
+    if (tab) toClick('to-mtab', { dataset: { v: 'plan' } });
+    var pts = []; h.boxes.forEach(function (b) { pts = pts.concat(b); });
+    goPage(h.page).then(function () {
+      setTimeout(function () { if (to.viewer) { to.viewer.focus(pts); to.viewer.draw(); } toRefresh(true); }, tab ? 80 : 0);
+    });
+  }
+  function clearFind() {
+    var f = to.find;
+    f.hits = null; f.q = ''; f.label = ''; f.idx = 0;
+    if (to.viewer) to.viewer.draw();
+    toRefresh(true);
+  }
+  function runScan(cat) {
+    if (!needPdf()) return;
+    var f = to.find, planId = to.planId;
+    f.cat = cat || '';
+    to.panel = 'finishes';
+    if (window.innerWidth < 900 && to.mtab !== 'finishes') toClick('to-mtab', { dataset: { v: 'finishes' } });
+    findBusy('Reading the drawings…');
+    planText(readingMsg).then(function (pages) {
+      if (to.planId !== planId) return;
+      f.busy = ''; f.scan = F.scan(pages); f.scanPlan = planId;
+      var codes = 0, notes = 0;
+      f.scan.cats.forEach(function (c) { c.found.forEach(function (x) { if (x.kind === 'code') codes++; else notes++; }); });
+      track('takeoff_scan', { pages: pages.length, codes: codes }, true);
+      toast(!f.scan.textPages ? 'This plan is a scanned picture, so there are no words to scan'
+        : codes || notes ? '🔎 Found ' + (codes ? codes + ' finish code' + (codes === 1 ? '' : 's') : '') + (codes && notes ? ' and ' : '') + (notes ? notes + ' note' + (notes === 1 ? '' : 's') : '') : 'No finish codes found on this plan');
+      toRefresh(true);
+      if (f.cat) setTimeout(function () { var d = app.querySelector('.fx-cat[data-cat="' + f.cat + '"]'); if (d) d.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50);
+    }).catch(function () { f.busy = ''; toast('Couldn\'t read the words on this plan'); toRefresh(true); });
+  }
+  function foundItem(cat, id) {
+    var r = to.find.scan, c = r && r.cats.find(function (x) { return x.key === cat; });
+    return c && c.found.find(function (x) { return x.id === id; });
+  }
+  function findItem(cat, id) {
+    var x = foundItem(cat, id);
+    if (!x) return;
+    if (x.kind === 'code') runSearch(x.label, x.label); else runSearch(x.re, x.label, true);
+  }
+  /** A finish from the scan becomes a paint system in the takeoff, ready to measure. */
+  function addFound(cat, id) {
+    var x = foundItem(cat, id), job = toJob(), t = job.takeoff;
+    if (!x) return;
+    var s = T.newSystem(F.presetFor(cat, x), settings, t.systems.length);
+    s.name = F.systemName(x);
+    if (cat === 'paint' && x.kind === 'code' && x.desc) s.paintColor = x.desc;
+    t.systems.push(s); to.systemId = s.id; to.editSys = null; to.tool = 'measure';
+    to.find.added[cat + '|' + id] = s.id;
+    touch(job); applyTool();
+    track('takeoff_find_add', { cat: cat }, true);
+    toRefresh(true);
+    toast('＋ Added “' + s.name + '”. Measure it on the plan.');
+  }
+
+  /** Run a typed or spoken command (commands.js turns the words into an action). */
+  function runCommand(text, voice) {
+    var job = toJob(); if (!job) return;
+    var t = job.takeoff, v = to.viewer;
+    var c = CMD.parse(text, { systems: t.systems.map(function (s) { return { id: s.id, name: s.name, measure: s.measure }; }), zones: t.zones,
+      presets: T.SYSTEM_PRESETS.map(function (p) { return { key: p.key, name: p.name }; }) });
+    track('takeoff_command', { type: c.type, voice: !!voice }, true);
+    var said = voice ? '🎤 “' + text + '” · ' : '';
+    switch (c.type) {
+      case 'search': runSearch(c.q); return;
+      case 'scan': runScan(c.cat); return;
+      case 'clear': clearFind(); toast(said + 'Highlights cleared'); return;
+      case 'sheet':
+        if (!needPdf()) return;
+        planText().then(function (pages) {
+          var pg = F.sheetPage(pages, c.q);
+          if (!pg) { toast(said + 'Couldn\'t find sheet ' + c.q + ' on this plan'); return; }
+          goPage(pg).then(function () { if (to.viewer) to.viewer.fit(); });
+          toast(said + 'Sheet ' + c.q + ' (page ' + pg + ')');
+        });
+        return;
+      case 'page': if (needPdf()) goPage(c.n); return;
+      case 'page-rel': toClick('to-page', { dataset: { v: c.d } }); return;
+      case 'zoom': toClick('to-zoom', { dataset: { v: c.v } }); return;
+      case 'tool': toClick('to-tool', { dataset: { v: c.v } }); toast(said + ({ select: '👆 Select', pan: '✋ Move', measure: '✏️ Measure', scale: '📐 Set the scale' })[c.v]); return;
+      case 'straight': to.ortho = c.on; applyTool(); toRefresh(); toast(said + (c.on ? '📏 Straight lines on' : 'Straight lines off')); return;
+      case 'undo': toClick('to-undo', { dataset: {} }); return;
+      case 'finish': if (v && v.drawing()) { v.finish(); toRefresh(); } else toast('Nothing to finish'); return;
+      case 'cancel': if (v && v.drawing()) { v.cancel(); toRefresh(); } toast(said + 'Cancelled'); return;
+      case 'system': {
+        var s = toSys(t, c.id);
+        toClick('to-sys', { dataset: { id: c.id } });
+        toast(said + (s.measure === 'count' ? 'Counting: ' : 'Measuring: ') + s.name);
+        return;
+      }
+      case 'add-system': {
+        var ns = T.newSystem(c.key, settings, t.systems.length);
+        if (c.name) ns.name = c.name;
+        t.systems.push(ns); to.systemId = ns.id; to.editSys = null; to.tool = 'measure';
+        touch(job); applyTool(); toRefresh(true); toast(said + 'Added: ' + ns.name);
+        return;
+      }
+      case 'zone': to.zoneId = c.id; to.countMark = null; toRefresh(true); toast(said + 'Now on: ' + t.zones.find(function (z) { return z.id === c.id; }).name); return;
+      case 'zone-new': {
+        var z = { id: T.uid(), name: c.name }; t.zones.push(z); to.zoneId = z.id; to.countMark = null;
+        touch(job); toRefresh(true); toast(said + 'Added floor / area: ' + c.name);
+        return;
+      }
+      case 'scale': {
+        var plan = toPlan(t), sc = T.parseScale(c.text);
+        if (!plan) { toast('Add a PDF plan first'); return; }
+        if (!sc) { toast(said + 'Couldn\'t read that scale. Try “scale 1/8” or “scale 1:100”'); return; }
+        setScale(job, plan, sc);
+        return;
+      }
+      case 'height': {
+        var ft = parseFeet(c.text);
+        if (!ft) { toast('Couldn\'t read that height'); return; }
+        t.wallHeight = ft; touch(job); toRefresh(true); if (v) v.draw();
+        toast(said + 'Wall height: ' + feetText(ft));
+        return;
+      }
+      case 'tab': toClick('to-mtab', { dataset: { v: c.v } }); return;
+      case 'proposal': location.hash = '#/quote/' + job.id; return;
+      case 'help': { var hb = document.getElementById('to-cmd-help'); if (hb) hb.hidden = false; return; }
+    }
+    toast((voice ? '🎤 Heard “' + text + '”. ' : '') + 'Not sure what to do with that. Tap ? for examples, or try “find ' + text + '”.');
+  }
+
+  /** Voice: the browser turns speech into text, then it runs like a typed command. */
+  function startMic() {
+    if (!SpeechRec) { toast('Voice commands work in Chrome, Edge and Safari'); return; }
+    if (to.rec) { to.rec.stop(); return; }
+    var btn = app.querySelector('.to-mic'), inp = document.getElementById('to-cmd-in'), heard = '', r;
+    try { r = new SpeechRec(); } catch (e) { toast('Voice isn\'t available in this browser'); return; }
+    r.lang = navigator.language || 'en-US'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
+    to.rec = r;
+    if (btn) btn.classList.add('on');
+    if (inp) { inp.value = ''; inp.placeholder = 'Listening… say a command'; }
+    r.onresult = function (e) {
+      var txt = '';
+      for (var i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
+      if (inp) inp.value = txt;
+      if (e.results[e.results.length - 1].isFinal) heard = txt.trim();
+    };
+    r.onerror = function (e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('🎤 Allow the microphone for this site to use voice commands');
+      else if (e.error === 'no-speech') toast('🎤 Didn\'t hear anything. Tap the mic and try again.');
+      else if (e.error === 'network') toast('🎤 Voice needs an internet connection');
+    };
+    r.onend = function () {
+      to.rec = null;
+      var b = app.querySelector('.to-mic'), i2 = document.getElementById('to-cmd-in');
+      if (b) b.classList.remove('on');
+      if (i2) { i2.placeholder = window.innerWidth < 600 ? 'Try “find PT-2” or “page 3”' : 'Type or say a command: “find PT-2”, “page 3”, “measure walls”'; i2.value = ''; }
+      if (heard) runCommand(heard, true);
+    };
+    try { r.start(); } catch (e2) { to.rec = null; if (btn) btn.classList.remove('on'); }
+  }
+  app.addEventListener('submit', function (e) {
+    if (e.target.dataset && e.target.dataset.form === 'to-find') {
+      e.preventDefault();
+      var q = (document.getElementById('fx-q') || {}).value || '';
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      runSearch(q);
+    }
+  });
+
   /** The demo: a made-up office floor plan, already measured and priced. */
   function startDemo() {
     if (!access().canCreate) { location.hash = '#/upgrade'; return; }
@@ -2669,6 +2993,7 @@
     invoice_email: 'Invoices emailed', invoice_share: 'Invoices shared', invoice_print: 'Invoice PDFs saved', invoice_copy: 'Invoices copied',
     payment_added: 'Payments logged', expense_added: 'Expenses logged', takeoff_started: 'Takeoffs started', takeoff_opened: 'Takeoff opened',
     takeoff_plan_added: 'Plans added (PDF)', takeoff_measure: 'Takeoff measurements', takeoff_typed: 'Typed totals (Adobe/Bluebeam)',
+    takeoff_find: 'Plan searches', takeoff_scan: 'Finish scans', takeoff_find_add: 'Finishes added to takeoff', takeoff_command: 'Takeoff commands (typed or voice)',
     demo_opened: 'Demo plan opened', setup_video_opened: 'Setup video watched', upgrade_viewed: 'Pro page viewed', pro_trial_started: 'Pro trial started', checkout_clicked: 'Checkout clicked', sample_created: 'Sample quote opened'
   };
   function isOwnerHint() { return !!(settings.comp && /^owner$/i.test(String(settings.comp.note || '').trim())); }

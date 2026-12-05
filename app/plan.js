@@ -150,6 +150,18 @@
     this.tx = sx - (sx - this.tx) * f; this.ty = sy - (sy - this.ty) * f; this.z = z;
     this._apply();
   };
+  /** Centre the view on some page points (a search result) and zoom in close enough to read them. */
+  PlanViewer.prototype.focus = function (pts) {
+    if (!this.W || !pts || !pts.length) return;
+    var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var cw = this.c.clientWidth || 800, ch = this.c.clientHeight || 600, fitZ = Math.min(cw / this.W, ch / this.H);
+    var want = Math.min(cw / Math.max(1, (x1 - x0) * 10), ch / Math.max(1, (y1 - y0) * 14));
+    var z = Math.min(fitZ * 12, Math.max(fitZ * 2.5, want));
+    this.autoFit = false; this.z = z;
+    this.tx = cw / 2 - (x0 + x1) / 2 * z; this.ty = ch / 2 - (y0 + y1) / 2 * z;
+    this._apply();
+  };
   PlanViewer.prototype.toPage = function (sx, sy) { return [(sx - this.tx) / this.z, (sy - this.ty) / this.z]; };
   PlanViewer.prototype.toScreen = function (p) { return [p[0] * this.z + this.tx, p[1] * this.z + this.ty]; };
 
@@ -296,6 +308,17 @@
         if (m.selected) el(closed ? 'polygon' : 'polyline', Object.assign({ points: pstr(pts), fill: 'none', stroke: '#fff', 'stroke-opacity': 0.9 }, sw(9)), g);
         el(closed ? 'polygon' : 'polyline', Object.assign({ points: pstr(pts), fill: 'none', stroke: col, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, sw(m.selected ? 5 : 3.5)), g);
       }
+    });
+    // search results: yellow boxes over the words, with a ring so they show even when zoomed out
+    ((this.o.highlights && this.o.highlights()) || []).forEach(function (h) {
+      var g = el('g', { class: 'pv-hl' + (h.on ? ' on' : '') }, svg), xs = [], ys = [];
+      h.boxes.forEach(function (b) {
+        el('polygon', Object.assign({ points: pstr(b), fill: '#ffd400', 'fill-opacity': h.on ? 0.55 : 0.4, stroke: '#e8590c' }, sw(h.on ? 2 : 1)), g);
+        b.forEach(function (p) { xs.push(p[0]); ys.push(p[1]); });
+      });
+      var cx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
+      var r = Math.max((h.on ? 22 : 15) / z, Math.hypot(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys)) * 0.7);
+      el('circle', Object.assign({ cx: cx, cy: cy, r: r, fill: 'none', stroke: '#e8590c', 'stroke-opacity': h.on ? 1 : 0.75, class: h.on ? 'pv-pulse' : '' }, sw(h.on ? 3.5 : 2)), g);
     });
     if (this.draft.length) {
       var col = this.tool === 'calibrate' ? '#e8590c' : (this.o.draftColor && this.o.draftColor()) || '#1f5eff';
