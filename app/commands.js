@@ -3,7 +3,7 @@
  * Pure functions (tested in Node). app.js runs the result; voice is the browser's own speech-to-text.
  *
  * parse(text, ctx) → { type, ... } where ctx = { systems: [{ id, name, measure }], zones: [{ id, name }], presets: [{ key, name }] }
- *   search { q }          scan { cat }           sheet { q }           clear
+ *   search { q }          scan { cat }           room { q }           sheet { q }           clear
  *   page { n }            page-rel { d }         zoom { v: in|out|fit }
  *   tool { v: measure|select|pan|scale }        system { id }         add-system { key, name }
  *   zone { id }           zone-new { name }      scale { text }        height { text }
@@ -63,9 +63,13 @@
     if (/^(cancel|stop|never ?mind|escape)$/.test(s)) return { type: 'cancel' };
     if (/^(clear|clear (the )?(highlights?|search|results)|hide (the )?(highlights?|results)|stop highlighting)$/.test(s)) return { type: 'clear' };
 
+    // a room by its number ("find room 144", "go to room 2-10")
+    if ((m = s.match(/^(find|show|go to|where is|search( for)?) room (number )?([a-z]{0,2}-?\d{1,4}[a-z]?)$/))) return { type: 'room', q: m[4].toUpperCase() };
+
     // finishes scan
     if (/^(scan|analy[sz]e|read|check)( (the|this|for|all))*( (finish(es)?|drawings?|plans?|sheets?|set|blueprints?|pdf))+$/.test(s) ||
       /^(finish(es)?|what finish(es)?( are there| are on (it|this|the plans?))?|find (all )?(the )?finish(es)?|show (me )?(all )?(the )?finish(es)?|finish schedule)$/.test(s)) return { type: 'scan', cat: '' };
+    if (/^((scan|find|show|list|read)( me)?( (the|all))* )?(rooms?|room list|room areas?)( (on|in) (the|this) (plans?|drawings?))?$/.test(s)) return { type: 'scan', cat: 'rooms' };
     if ((m = s.match(/^(scan|find|show|list|what are)( me)?( (the|all))* (wall types?|ceiling types?|wall ?coverings?|accent (colou?rs?|walls?)|paint colou?rs?|special coatings?)( are there)?$/))) {
       var c = m[5];
       return { type: 'scan', cat: /wall type/.test(c) ? 'walltype' : /ceiling/.test(c) ? 'ceiling' : /covering/.test(c) ? 'wallcovering' : /special/.test(c) ? 'special' : 'paint' };
@@ -154,6 +158,7 @@
   var HELP = [
     ['find PT-2', 'highlight every PT-2 on the drawings'],
     ['scan finishes', 'list paint colours, wall coverings, wall & ceiling types'],
+    ['show rooms', 'every room on the plans with its area'],
     ['go to sheet A-201 · page 3 · next', 'move between sheets'],
     ['measure walls · count doors · ceilings', 'pick the paint system to measure'],
     ['add wall covering', 'add a new paint system'],

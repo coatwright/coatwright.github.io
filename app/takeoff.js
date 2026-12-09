@@ -57,8 +57,8 @@
     ['1/16" = 1\'-0"', 16 / 72], ['3/32" = 1\'-0"', 32 / 3 / 72], ['1/8" = 1\'-0"', 8 / 72], ['3/16" = 1\'-0"', 16 / 3 / 72],
     ['1/4" = 1\'-0"', 4 / 72], ['3/8" = 1\'-0"', 8 / 3 / 72], ['1/2" = 1\'-0"', 2 / 72], ['3/4" = 1\'-0"', 4 / 3 / 72], ['1" = 1\'-0"', 1 / 72],
     ['1" = 10\'', 10 / 72], ['1" = 20\'', 20 / 72], ['1" = 30\'', 30 / 72], ['1" = 40\'', 40 / 72], ['1" = 50\'', 50 / 72],
-    ['1:20', 20 / 864], ['1:25', 25 / 864], ['1:50', 50 / 864], ['1:75', 75 / 864], ['1:100', 100 / 864], ['1:200', 200 / 864],
-    ['1:250', 250 / 864], ['1:500', 500 / 864]
+    ['1:20', 20 / 864], ['1:25', 25 / 864], ['1:50', 50 / 864], ['1:75', 75 / 864], ['1:100', 100 / 864], ['1:125', 125 / 864], ['1:150', 150 / 864],
+    ['1:200', 200 / 864], ['1:250', 250 / 864], ['1:300', 300 / 864], ['1:500', 500 / 864]
   ].map(function (s) { return { label: s[0], ftPerPt: s[1] }; });
 
   /** "1/8", "1-1/2", "1 1/2", "0.25", "3" → number (0 if not a number) */
@@ -89,6 +89,33 @@
     var real = (rm[1] ? fracNum(rm[1]) : 0) + (rm[2] ? fracNum(rm[2]) / 12 : 0);
     if (!(paper > 0) || !(real > 0)) return null;
     return { label: s, ftPerPt: real / (paper * 72) };
+  }
+
+  // Metric scales architects print ("1:100", "1 : 125"). Anything else after "1:" is usually a time ("1:18 PM") or a ratio.
+  var METRIC_SCALES = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 1000];
+  /**
+   * The scale printed on a sheet, from its words. Counts every scale it finds and picks the most used one
+   * (a plan sheet can also carry a small key plan or detail at another scale).
+   * → { scale: { label, ftPerPt }, others: [labels] } or null.
+   */
+  function findScale(text) {
+    var t = String(text || '').replace(/[\u201c\u201d\u2033]/g, '"').replace(/[\u2018\u2019\u2032]/g, "'"), counts = {}, order = [], m;
+    function add(sc, n) { if (!counts[sc.label]) { counts[sc.label] = { sc: sc, n: 0 }; order.push(sc.label); } counts[sc.label].n += n || 1; }
+    SCALES.forEach(function (s) {
+      if (/^1:/.test(s.label)) return;
+      var src = s.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*').replace(/-/g, '\\s*-?\\s*').replace(/=/g, '\\s*=\\s*');
+      var hits = t.match(new RegExp('(^|[^\\d/])' + src + '(?![\\d/])', 'g'));
+      if (hits) add(s, hits.length);
+    });
+    var re = /(^|[^\d:\/.])1\s?:\s?(\d{2,4})(?![\d:.])(?!\s?[AaPp]\.?[Mm]\b)/g;
+    while ((m = re.exec(t))) {
+      var n = +m[2];
+      if (METRIC_SCALES.indexOf(n) === -1) continue;
+      add(SCALES.find(function (s) { return s.label === '1:' + n; }) || parseScale('1:' + n));
+    }
+    if (!order.length) return null;
+    var best = order.slice().sort(function (a, b) { return counts[b].n - counts[a].n || order.indexOf(a) - order.indexOf(b); })[0];
+    return { scale: counts[best].sc, others: order.filter(function (l) { return l !== best; }) };
   }
 
   var DEFAULT_TEXT = {
@@ -336,7 +363,7 @@
     };
   }
 
-  var api = { MEASURES: MEASURES, COLORS: COLORS, SYSTEM_PRESETS: SYSTEM_PRESETS, ADD_PRESETS: ADD_PRESETS, SCALES: SCALES, parseScale: parseScale, DEFAULT_TEXT: DEFAULT_TEXT,
+  var api = { MEASURES: MEASURES, COLORS: COLORS, SYSTEM_PRESETS: SYSTEM_PRESETS, ADD_PRESETS: ADD_PRESETS, SCALES: SCALES, parseScale: parseScale, findScale: findScale, DEFAULT_TEXT: DEFAULT_TEXT,
     newSystem: newSystem, newTakeoff: newTakeoff, commercialDefaults: commercialDefaults, defaultLibrary: defaultLibrary, saveToLibrary: saveToLibrary, pickSystem: pickSystem, uid: uid, dist: dist, pathLength: pathLength, polygonArea: polygonArea,
     scaleOf: scaleOf, markQty: markQty, markupFactor: markupFactor, calc: calc, toQuote: toQuote, qtyText: qtyText, specText: specText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -148,3 +148,18 @@ test('custom scale typed by the painter', () => {
   for (const bad of ['', 'abc', '0', '1:0', '1/8" =', '= 1\'']) assert.equal(T.parseScale(bad), null, bad);
   for (const m of ['1:20', '1:25', '1:250', '1:500']) assert.ok(T.SCALES.some(s => s.label === m), m);
 });
+
+test('finds the scale printed on a sheet', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + ' vs ' + b);
+  const f = T.findScale('LEVEL 01 - FLOOR PLAN 1 : 125   PLOT DATE 12/3/2025 1:18 PM');
+  assert.strictEqual(f.scale.label, '1:125');
+  near(f.scale.ftPerPt, 125 / 864);
+  const many = T.findScale('DETAIL 1 : 25  PLAN 1 : 100  PLAN 1:100  KEY 1:50');
+  assert.strictEqual(many.scale.label, '1:100');
+  assert.deepStrictEqual(many.others, ['1:25', '1:50']);
+  assert.strictEqual(T.findScale('SCALE: 1/8" = 1\'-0"').scale.label, '1/8" = 1\'-0"');
+  assert.strictEqual(T.findScale('PLOTTED 1:50 PM'), null, 'a time is not a scale');
+  assert.strictEqual(T.findScale('SLOPE 1:12 RAMP'), null);
+  assert.strictEqual(T.findScale('1:300').scale.label, '1:300');
+  assert.ok(T.SCALES.some(s => s.label === '1:125'));
+});
