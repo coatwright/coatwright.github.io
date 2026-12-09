@@ -637,6 +637,17 @@ body[data-view="takeoff"] main { max-width: none; padding: 0; }
 .fx-desc { font-size: 13px; color: var(--text); }
 .fx-meta { font-size: 12px; color: var(--muted); }
 .fx-added { flex: none; font-size: 13px; font-weight: 700; color: var(--good); }
+.fx-roombar { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid var(--line); }
+.fx-roombar p { margin: 0; }
+.fx-addto { display: flex; align-items: center; gap: 8px; margin: 0; }
+.fx-addto span { flex: none; font-size: 14px; font-weight: 600; }
+.fx-roombar select { flex: 1; min-width: 0; }
+.fx-rg { border-top: 1px solid var(--line); }
+.fx-rg-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; }
+.fx-rg.open > .fx-rg-head { background: #f5f8ff; }
+.fx-rooms li { padding-left: 28px; }
+.fx-rooms .fx-main { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.fx-other-sheets { margin: 4px 0 8px; }
 .to-dropzone { display: none; position: absolute; inset: 8px; z-index: 20; border: 3px dashed var(--brand); border-radius: 18px; background: rgba(232, 239, 255, .92);
   align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: var(--brand); pointer-events: none; }
 .to.to-dropping .to-dropzone { display: flex; }

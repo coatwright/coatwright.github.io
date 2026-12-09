@@ -1927,7 +1927,7 @@
     selected: null, panel: 'takeoff', mtab: 'plan', ortho: false, countMark: null, history: [], missing: false, loading: false,
     foundScale: null, editSys: null, find: null, texts: {}, rec: null };
   var F = window.Finishes, CMD = window.Commands;
-  function newFind() { return { q: '', label: '', hits: null, idx: 0, planId: null, scan: null, scanPlan: null, busy: '', cat: '', added: {} }; }
+  function newFind() { return { q: '', label: '', hits: null, idx: 0, planId: null, scan: null, scanPlan: null, busy: '', cat: '', added: {}, roomQ: '', roomSys: '', roomOpen: {} }; }
   to.find = newFind();
 
   function toJob() { return findJob(to.jobId); }
@@ -2041,12 +2041,9 @@
     var page = to.viewer && to.viewer.page;
     if (!page) return;
     page.getTextContent().then(function (tc) {
-      var text = tc.items.map(function (i) { return i.str; }).join(' ').replace(/[“”″]/g, '"').replace(/[‘’′]/g, "'");
-      var found = null;
-      T.SCALES.forEach(function (s) {
-        var esc2 = s.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*').replace(/-/g, '\\s*-?\\s*').replace(/=/g, '\\s*=\\s*');
-        if (!found && new RegExp('(^|[^\\d/])' + esc2 + '(?![\\d/])').test(text)) found = s;
-      });
+      var text = tc.items.map(function (i) { return i.str; }).join(' ');
+      var fs = T.findScale(text), found = fs ? fs.scale : null;
+      to.foundScaleOthers = fs ? fs.others : [];
       to.foundScale = found;
       toRefresh();
     }).catch(function () {});
@@ -2232,7 +2229,8 @@
     var sc = plan.scales && plan.scales[to.page];
     if (to.tool === 'scale' || !sc) {
       return '<div class="to-hint-row"><b>📐 Drawing scale for this page</b>' +
-        (to.foundScale ? '<button type="button" class="btn btn-primary sm" data-action="to-scale-found">Use ' + esc(to.foundScale.label) + ' (found on sheet)</button>' : '') +
+        (to.foundScale ? '<button type="button" class="btn btn-primary sm" data-action="to-scale-found">Use ' + esc(to.foundScale.label) + ' (found on sheet)</button>' +
+          (to.foundScaleOthers && to.foundScaleOthers.length ? '<span class="muted small">This sheet also shows ' + esc(to.foundScaleOthers.slice(0, 3).join(', ')) + ': check the one under the drawing you measure.</span>' : '') : '') +
         '<select data-to="scale" aria-label="Drawing scale"><option value="">Pick the scale…</option>' + T.SCALES.map(function (x, i) {
           return '<option value="' + i + '"' + (sc && sc.label === x.label ? ' selected' : '') + '>' + esc(x.label) + '</option>';
         }).join('') + (sc && !T.SCALES.some(function (x) { return x.label === sc.label; }) ? '<option value="" selected>' + esc(sc.label) + '</option>' : '') +
@@ -2502,6 +2500,18 @@
       case 'to-scan': runScan(d.cat || ''); return true;
       case 'to-find-item': findItem(d.cat, d.id); return true;
       case 'to-find-add': addFound(d.cat, d.id); return true;
+      case 'to-room-group': {
+        var rg = to.find.roomOpen, rlist = ((to.find.scan || {}).rooms || []).filter(function (rm) { return rm.name === d.v && roomMatches(rm, to.find.roomQ); });
+        rg[d.v] = !rg[d.v];
+        if (rg[d.v] && rlist.length) showRooms(F.roomGroups(rlist)[0].rooms, d.v.charAt(0) + d.v.slice(1).toLowerCase(), true); else toRefresh(true);
+        return true;
+      }
+      case 'to-room-go': { var rm1 = scanRoom(d.v); if (rm1) showRooms([rm1], (rm1.num ? rm1.num + ' ' : '') + rm1.name); return true; }
+      case 'to-room-add': {
+        var rs = (to.find.scan || {}).rooms || [];
+        addRooms(d.v ? rs.filter(function (rm) { return rm.key === d.v; }) : rs.filter(function (rm) { return rm.name === d.group && roomMatches(rm, to.find.roomQ); }));
+        return true;
+      }
       case 'to-find-step': if (to.find.hits && to.find.hits.length) goToHit((to.find.idx + Number(d.v) + to.find.hits.length) % to.find.hits.length); return true;
       case 'to-find-page': {
         var fi = (to.find.hits || []).findIndex(function (h) { return h.page === Number(d.v); });
@@ -2650,13 +2660,14 @@
         : '<div class="fx-hits"><b>Nothing found</b> for “' + esc(f.label) + '” in ' + esc(plan.name.replace(/\.pdf$/i, '')) + '.' + (f.scanBlank ? ' ' + f.scanBlank : '') + '</div>';
     }
     out += '<div class="fx-scan"><button type="button" class="btn ' + (f.scan && f.scanPlan === to.planId ? '' : 'btn-primary ') + 'full" data-action="to-scan">🔎 ' + (f.scan && f.scanPlan === to.planId ? 'Scan again' : 'Scan this plan for finishes') + '</button>' +
-      '<p class="muted small">Finds paint & accent colours (PT-1…), wall coverings (WC-1…), wall types, ceiling types (ACT-1…) and special coatings written on the drawings. Tap one to see where it is.</p></div>';
+      '<p class="muted small">Finds the rooms and their areas, paint & accent colours (PT-1…), wall coverings (WC-1…), wall and ceiling types (P1A, C-1…) and special coatings written on the drawings. Tap one to see where it is.</p></div>';
     var r = f.scanPlan === to.planId ? f.scan : null;
     if (r) {
       if (r.schedules.length) out += '<div class="fx-note">📋 Finish schedule or legend on ' + r.schedules.map(function (pg) {
         return '<button type="button" class="link" data-action="to-find-page" data-v="' + pg + '">page ' + pg + '</button>'; }).join(', ') + '. It has the full descriptions.</div>';
       if (r.blankPages.length) out += '<div class="fx-note warn">⚠️ ' + (r.textPages ? r.blankPages.length + ' page' + (r.blankPages.length === 1 ? ' is a scanned picture' : 's are scanned pictures') + ' with no readable words (page ' + r.blankPages.slice(0, 8).join(', ') + (r.blankPages.length > 8 ? '…' : '') + '), so ' + (r.blankPages.length === 1 ? 'it was' : 'they were') + ' skipped.'
         : 'This plan is a scanned picture with no readable words, so it can\'t be scanned. Ask for the original PDF from the architect, or measure as usual.') + '</div>';
+      out += missingSheetsHtml(r) + roomsHtml(t, r);
       r.cats.forEach(function (c) {
         var codes = c.found.filter(function (x) { return x.kind === 'code'; }).length;
         out += '<details class="fx-cat" data-cat="' + c.key + '"' + (c.found.length && (!f.cat || f.cat === c.key) ? ' open' : '') + '><summary><span>' + c.icon + ' ' + esc(c.label) + '</span><span class="muted small">' +
@@ -2665,13 +2676,120 @@
             var on = f.hits && f.label === x.label && f.planId === to.planId, added = f.added[c.key + '|' + x.id];
             return '<li class="' + (on ? 'on' : '') + '"><button type="button" class="fx-main" data-action="to-find-item" data-cat="' + c.key + '" data-id="' + esc(x.id) + '">' +
               '<b>' + esc(x.label) + '</b>' + (x.desc ? '<span class="fx-desc">' + esc(x.desc) + '</span>' : '') +
-              '<span class="fx-meta">' + x.count + '× · page' + (x.pages.length === 1 ? ' ' : 's ') + x.pages.slice(0, 6).join(', ') + (x.pages.length > 6 ? '…' : '') + '</span></button>' +
+              '<span class="fx-meta">' + (x.typed ? (x.count ? x.count + ' tag' + (x.count === 1 ? '' : 's') + ' on the plans · page' + (x.pages.length === 1 ? ' ' : 's ') + x.pages.slice(0, 6).join(', ') : 'In the legend (page ' + x.legend + '), not tagged on these sheets')
+                : x.count + '× · page' + (x.pages.length === 1 ? ' ' : 's ') + x.pages.slice(0, 6).join(', ') + (x.pages.length > 6 ? '…' : '')) + '</span></button>' +
               (added ? '<span class="fx-added">✓ Added</span>' : x.noAdd ? '' : '<button type="button" class="btn sm" data-action="to-find-add" data-cat="' + c.key + '" data-id="' + esc(x.id) + '" title="Add to the takeoff as a paint system">＋ Add</button>') + '</li>';
           }).join('') + '</ul>' : '') + '</details>';
       });
       out += '<p class="muted small">Always check the finish schedule and specs too. The scan only reads what is written on the sheets.</p>';
     }
     return out;
+  }
+
+  /** Sheets the notes point to that aren't in this PDF (e.g. the room finish schedule). */
+  function missingSheetsHtml(r) {
+    var miss = r.missing || [], key = miss.filter(function (m) { return m.important; }), rest = miss.filter(function (m) { return !m.important; });
+    if (!miss.length) return '';
+    var name = function (m) { return '<b>' + esc(m.sheet) + '</b>' + (m.why ? ' (' + esc(m.why) + ')' : ''); };
+    return (key.length ? '<div class="fx-note warn">⚠️ These drawings refer to ' + key.map(name).join(', ') + ', which ' + (key.length === 1 ? 'isn\'t' : 'aren\'t') +
+        ' in this plan. It says which rooms get which finish: ask the GC or architect for ' + (key.length === 1 ? 'it' : 'them') + ' and add it with ＋ Plan.</div>' : '') +
+      (rest.length ? '<p class="muted small fx-other-sheets">Also mentioned, not in this plan: ' + rest.slice(0, 8).map(name).join(', ') + (rest.length > 8 ? ' and ' + (rest.length - 8) + ' more' : '') + '.</p>' : '');
+  }
+  /** Paint systems room areas can go into (area systems), plus ready-made new ones. */
+  function roomTargets(t) {
+    var list = t.systems.filter(function (s) { return s.measure === 'area'; }).map(function (s) { return { v: s.id, label: s.name }; });
+    return list.concat([{ v: 'new:ceilings_flat', label: '＋ New: Ceilings — flat (drywall)' }, { v: 'new:custom_area', label: '＋ New: Other — area (ceilings, floors)' }]);
+  }
+  function roomSysId(t) {
+    var tg = roomTargets(t), f = to.find;
+    if (!tg.some(function (x) { return x.v === f.roomSys; })) {
+      var cur = toSys(t, to.systemId);
+      f.roomSys = cur && cur.measure === 'area' ? cur.id : tg[0].v;
+    }
+    return f.roomSys;
+  }
+  function roomMatches(rm, q) {
+    q = String(q || '').trim().toUpperCase();
+    return !q || (rm.num + ' ' + rm.name).toUpperCase().indexOf(q) !== -1;
+  }
+  function roomsListHtml(t, r) {
+    var f = to.find, sysId = roomSysId(t), list = (r.rooms || []).filter(function (rm) { return roomMatches(rm, f.roomQ); });
+    if (!list.length) return '<p class="muted small">No rooms match “' + esc(f.roomQ) + '”.</p>';
+    var added = function (rm) { return t.marks.some(function (m) { return m.room === rm.key && m.systemId === sysId; }); };
+    return F.roomGroups(list).map(function (g) {
+      var open = f.roomOpen[g.name] || !!String(f.roomQ).trim() && list.length <= 30, all = g.rooms.every(added);
+      return '<div class="fx-rg' + (open ? ' open' : '') + '"><div class="fx-rg-head"><button type="button" class="fx-main" data-action="to-room-group" data-v="' + esc(g.name) + '">' +
+          '<b>' + (open ? '▾ ' : '▸ ') + esc(g.name) + '</b><span class="fx-meta">' + g.rooms.length + ' room' + (g.rooms.length === 1 ? '' : 's') + ' · ' + tq(g.area, 'sq ft') + '</span></button>' +
+          (all ? '<span class="fx-added">✓ Added</span>' : '<button type="button" class="btn sm" data-action="to-room-add" data-group="' + esc(g.name) + '" title="Add these room areas to the takeoff">＋ Add' + (g.rooms.length > 1 ? ' all' : '') + '</button>') + '</div>' +
+        (open ? '<ul class="fx-list fx-rooms">' + g.rooms.map(function (rm) {
+          return '<li><button type="button" class="fx-main" data-action="to-room-go" data-v="' + esc(rm.key) + '"><b>' + esc(rm.num || '—') + '</b> <span class="fx-desc">' + tq(rm.area, 'sq ft') + '</span><span class="fx-meta">page ' + rm.pages.join(', ') + '</span></button>' +
+            (added(rm) ? '<span class="fx-added">✓</span>' : '<button type="button" class="btn sm" data-action="to-room-add" data-v="' + esc(rm.key) + '" aria-label="Add room ' + esc(rm.num) + '">＋</button>') + '</li>';
+        }).join('') + '</ul>' : '') + '</div>';
+    }).join('');
+  }
+  /** Rooms the architect tagged with their area: add ceiling or floor areas without tracing. */
+  function roomsHtml(t, r) {
+    var rooms = r.rooms || [], f = to.find;
+    if (!rooms.length) return '';
+    var total = rooms.reduce(function (a, rm) { return a + rm.area; }, 0), sysId = roomSysId(t);
+    return '<details class="fx-cat fx-roomcat" data-cat="rooms"' + (!f.cat || f.cat === 'rooms' ? ' open' : '') + '><summary><span>🚪 Rooms on the plans</span><span class="muted small">' + rooms.length + ' rooms · ' + tq(total, 'sq ft') + '</span></summary>' +
+      '<div class="fx-roombar"><p class="muted small">Areas as printed in each room. Add them to a ceiling or floor system: no tracing. Walls still need measuring.</p>' +
+      '<label class="fx-addto"><span>Add to</span><select id="fx-room-sys" aria-label="Add rooms to">' + roomTargets(t).map(function (x) {
+        return '<option value="' + esc(x.v) + '"' + (x.v === sysId ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select></label>' +
+      '<input id="fx-room-q" type="search" placeholder="Filter: office, meet, 2xx…" aria-label="Filter rooms" value="' + esc(f.roomQ) + '"></div>' +
+      '<div id="fx-rooms-list">' + roomsListHtml(t, r) + '</div></details>';
+  }
+  /** Filter typed, or the "Add to" system changed: redraw just the room list (keeps the cursor in the box). */
+  function onRoomInput(el) {
+    var job = toJob(), box = document.getElementById('fx-rooms-list');
+    if (el.id === 'fx-room-q') to.find.roomQ = el.value; else to.find.roomSys = el.value;
+    if (job && box && to.find.scan) box.innerHTML = roomsListHtml(job.takeoff, to.find.scan);
+  }
+  /** "find room 144": read the room tags if needed, then show that room. */
+  function findRoom(num) {
+    if (!needPdf()) return;
+    var go = function () {
+      var rm = ((to.find.scan || {}).rooms || []).find(function (x) { return String(x.num).toUpperCase().replace(/-/g, '') === num.replace(/-/g, ''); });
+      if (rm) showRooms([rm], rm.num + ' ' + rm.name); else runSearch(num);
+    };
+    if (to.find.scan && to.find.scanPlan === to.planId) return go();
+    var planId = to.planId;
+    planText(readingMsg).then(function (pages) {
+      if (to.planId !== planId) return;
+      to.find.busy = ''; to.find.scan = F.scan(pages); to.find.scanPlan = planId;
+      go();
+    });
+  }
+  function scanRoom(key) { var r = to.find.scan; return r && (r.rooms || []).find(function (rm) { return rm.key === key; }); }
+  /** Show rooms on the plan (one, or a whole group to step through with Next). */
+  function showRooms(list, label, stay) {
+    var f = to.find;
+    if (!list.length) return;
+    f.hits = list.map(function (rm) { return { page: rm.page, boxes: rm.boxes, size: 1 }; });
+    f.label = label; f.q = ''; f.planId = to.planId; f.idx = 0;
+    // on a phone, opening a group stays on the list; tapping a room shows it on the plan
+    if (stay && window.innerWidth < 900) { if (to.viewer) to.viewer.draw(); toRefresh(true); return; }
+    goToHit(0);
+  }
+  /** Room areas become typed measurements (sq ft) in the chosen area system, one per room, noted with the room number. */
+  function addRooms(list) {
+    var job = toJob(), t = job.takeoff, f = to.find, sysId = roomSysId(t), sys;
+    if (/^new:/.test(sysId)) {
+      sys = T.newSystem(sysId.slice(4), settings, t.systems.length);
+      t.systems.push(sys); f.roomSys = sys.id;
+    } else sys = toSys(t, sysId);
+    if (!sys) return;
+    var n = 0;
+    list.forEach(function (rm) {
+      if (t.marks.some(function (m) { return m.room === rm.key && m.systemId === sys.id; })) return;
+      t.marks.push({ id: T.uid(), systemId: sys.id, zoneId: to.zoneId, kind: 'typed', qty: rm.area, note: (rm.num ? rm.num + ' ' : '') + rm.name.charAt(0) + rm.name.slice(1).toLowerCase(), room: rm.key });
+      n++;
+    });
+    to.systemId = sys.id;
+    touch(job);
+    track('takeoff_rooms_add', { n: n }, true);
+    toRefresh(true);
+    toast(n ? '＋ Added ' + n + ' room' + (n === 1 ? '' : 's') + ' to “' + sys.name + '”' : 'Already added');
   }
 
   /** The words on every page of the open plan, with where they sit (cached per plan). */
@@ -2806,6 +2924,7 @@
     switch (c.type) {
       case 'search': runSearch(c.q); return;
       case 'scan': runScan(c.cat); return;
+      case 'room': findRoom(c.q); return;
       case 'clear': clearFind(); toast(said + 'Highlights cleared'); return;
       case 'sheet':
         if (!needPdf()) return;
@@ -2993,7 +3112,7 @@
     invoice_email: 'Invoices emailed', invoice_share: 'Invoices shared', invoice_print: 'Invoice PDFs saved', invoice_copy: 'Invoices copied',
     payment_added: 'Payments logged', expense_added: 'Expenses logged', takeoff_started: 'Takeoffs started', takeoff_opened: 'Takeoff opened',
     takeoff_plan_added: 'Plans added (PDF)', takeoff_measure: 'Takeoff measurements', takeoff_typed: 'Typed totals (Adobe/Bluebeam)',
-    takeoff_find: 'Plan searches', takeoff_scan: 'Finish scans', takeoff_find_add: 'Finishes added to takeoff', takeoff_command: 'Takeoff commands (typed or voice)',
+    takeoff_find: 'Plan searches', takeoff_scan: 'Finish scans', takeoff_find_add: 'Finishes added to takeoff', takeoff_rooms_add: 'Room areas added from plan tags', takeoff_command: 'Takeoff commands (typed or voice)',
     demo_opened: 'Demo plan opened', setup_video_opened: 'Setup video watched', upgrade_viewed: 'Pro page viewed', pro_trial_started: 'Pro trial started', checkout_clicked: 'Checkout clicked', sample_created: 'Sample quote opened'
   };
   function isOwnerHint() { return !!(settings.comp && /^owner$/i.test(String(settings.comp.note || '').trim())); }
@@ -3177,6 +3296,7 @@
   app.addEventListener('input', function (e) {
     var el = e.target;
     if (el.dataset && el.dataset.to !== undefined && el.closest('.to')) { onToInput(el); return; }
+    if (el.id === 'fx-room-q' || el.id === 'fx-room-sys') { onRoomInput(el); return; }
     if (el.dataset && el.dataset.com !== undefined) { onComInput(el); return; }
     if (el.hasAttribute('data-owner-search')) {
       ownerFilter = el.value;

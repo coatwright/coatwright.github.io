@@ -80,3 +80,11 @@ test('paint systems, zones and tabs', () => {
   assert.deepStrictEqual(p('proposal'), { type: 'proposal' });
   assert.strictEqual(p('banana smoothie').type, 'unknown');
 });
+
+test('rooms: list them, or jump to one by number', () => {
+  const P = t => C.parse(t, { systems: [], zones: [] });
+  assert.deepStrictEqual(P('show rooms'), { type: 'scan', cat: 'rooms' });
+  assert.deepStrictEqual(P('list the rooms'), { type: 'scan', cat: 'rooms' });
+  assert.deepStrictEqual(P('find room 144'), { type: 'room', q: '144' });
+  assert.deepStrictEqual(P('go to room 116A'), { type: 'room', q: '116A' });
+});

@@ -20,7 +20,7 @@ from `main` (anything merged into `main` goes live).
   and deletions must call `forget(kind, id)` so they don't come back from another device.
 - Commercial blueprint takeoff (beta): pricing in `app/takeoff.js` (`job.mode === 'takeoff'`, data in `job.takeoff`; `Pricing.calcJob` hands off to it),
   PDF viewer in `app/plan.js` (mouse wheel scrolls by default, `settings.planWheel = 'zoom'` makes it zoom; custom scales via `Takeoff.parseScale`) (pdf.js 3.11 in `app/vendor/`; PDFs stay on the device in IndexedDB, only measurements sync), screen `#/takeoff/<id>` in `app/app.js`.
-  Finishes scan + plan search in `app/finishes.js` (reads the PDF text on the device; Find panel, yellow highlights); typed/voice commands in `app/commands.js` (voice = browser speech-to-text).
+  Finishes scan + plan search in `app/finishes.js` (reads the PDF text on the device; Find panel, yellow highlights; also room tags → room list with areas, wall/ceiling types from the legend sheet, sheets referred to but not loaded); printed scale found by `Takeoff.findScale`; typed/voice commands in `app/commands.js` (voice = browser speech-to-text).
   Demo plan + pre-measured takeoff: `app/demo/` (regenerate with `python3 app/demo/make_demo.py`).
 - Units: `settings.units` ('imperial' | 'metric', Settings → Measurements). All maths stays in feet & gallons; `app/units.js` converts on screen
   (`data-u` inputs, `ud()/ul()/ut()` in app.js) and `Pricing.calcJob` metricizes quote text. New painters in CAD/GBP/AUD/NZD/EUR start in metric.
