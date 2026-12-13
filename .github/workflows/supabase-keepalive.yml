@@ -1,10 +1,12 @@
 # Keeps the free Supabase project awake: free projects pause after 7 days with no activity.
-# Runs once a day and makes two small requests with the public (publishable) key.
+# Runs twice a day with the public (publishable) key. The founder_spots_left() call runs a real
+# database query (a plain health check alone did not count as activity: Supabase still warned on 2026-12-13).
 name: Supabase keep-alive
 
 on:
   schedule:
-    - cron: '17 9 * * *'   # every day at 09:17 UTC
+    - cron: '17 9 * * *'    # every day at 09:17 UTC
+    - cron: '43 21 * * *'   # and at 21:43 UTC
   workflow_dispatch: {}     # can also be run by hand from the Actions tab
 
 permissions:
@@ -23,6 +25,8 @@ jobs:
           set -u
           health=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/auth/v1/health")
           db=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/rest/v1/profiles?select=id&limit=1")
-          echo "auth health: $health, database: $db"
+          # Real database work: a public function that counts rows (allowed for the public key).
+          query=$(curl -s -w ' (HTTP %{http_code})' -X POST -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}' "$SUPABASE_URL/rest/v1/rpc/founder_spots_left")
+          echo "auth health: $health, database: $db, query: $query"
           # 2xx/4xx both mean the project answered (4xx = the public key isn't allowed to read, which is expected).
           case "$health" in 2*|4*) ;; *) echo "Supabase did not answer"; exit 1 ;; esac
